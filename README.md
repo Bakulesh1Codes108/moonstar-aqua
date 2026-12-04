@@ -5,18 +5,20 @@
 Full-stack e-commerce storefront & WhatsApp/Direct-UPI order platform for **MOONSTAR AQUA**, built with React, Vite, Tailwind CSS, Express, and Node's built-in `node:sqlite`.
 
 ## Features
-- **Glassy UI & Custom Fish-in-Moon Branding**:
-  - Frosted glassmorphism theme (`.glass-header`, `.glass-panel`, `.glass-card`) over an ambient emerald-aqua canvas
-  - Custom SVG **Moonstar Fish-in-Moon** logo (`MoonstarLogo`) and matching SVG favicon
+- **Glassy UI, Liquid Neumorphic Controls & White / Black Dark Theme**:
+  - Instant lightweight **White & Sleek Black Dark Mode** toggle (`Moon/Sun`) persisted per browser with GPU-friendly **Liquid Neumorphic Buttons** (`.neu-btn`, `.neu-btn-primary`, `.neu-btn-amber`)
+  - Frosted glassmorphism surfaces (`.glass-header`, `.glass-panel`, `.glass-card`)
+  - Custom SVG **Moonstar Fish-in-Moon** logo (`MoonstarLogo`) and multi-tag SVG favicon (`/favicon.svg`)
 - **Full-Bleed Aquascape Video Hero** (`public/media/aquascape-hero.mp4`) with unobtrusive Play/Pause toggle & Trust & Proof strip
 - **Aquascaper Discovery (Tropical Zone + BunnyCart-Inspired UX)**:
   - Instant **Header Live Search Autocomplete** by plant name, category, light, or placement
   - **Wishlist (`❤️ Saved`)** persistence + facet filters by **Light**, **Difficulty**, **Placement**, **Stock**, and **Sort**
-  - Care micro-badges on product cards, a 4-column **Plant Specs** matrix (`Difficulty`, `Light`, `CO₂`, `Placement`), and **Water Parameters** (`Temp: 22–27°C · pH: 6.2–7.4`) on product pages
+  - Care micro-badges on product cards, a 4-column **Plant Specs** matrix (`Difficulty`, `Light`, `CO₂`, `Placement`), **Water Parameters** (`Temp: 22–27°C · pH: 6.2–7.4`), **4 Verified Nursery Trust Ink Stamps**, and a **Blog-Style Botanical Guide** (`blog_article`, editable in `/admin`) on product pages
   - **"Start Small. Grow Big."** 4-step beginner aquascape guide & interactive **FAQ Accordion**
 - **Floating Tropical-Style Chat Concierge & Organic Social Proof**:
   - Bottom-right frosted **Chat Box Widget** (`Ask an Expert`, `Join VIP Community`, Beginner Plant Picks, Shipping Info, Order Tracker, and direct WhatsApp composer)
-  - Calm, human-paced **Bottom-Left Activity Proof** mixing group orders (`2–6 aquascapers`), live browsing interest, and single Indian buyers across organic 5–59 minute intervals
+  - Calm, one-by-one **Bottom-Left Real-Time Proof** randomly alternating single orders, multi-buyer groups, and 3-buyer batches across organic intervals
+- **Store Location**: `Angel Aquarium, near Maruti Nagar, Ashokvan, Dahisar East, Mumbai - 400068`
 - **Customizable Store Headers & Pause Banner** (`Store & UPI Settings` in `/admin`):
   - Custom top announcement bar + toggleable `"Orders Are Paused"` operational header notice
 - **Prepaid Direct UPI + WhatsApp Checkout (No COD)**:

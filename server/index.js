@@ -591,6 +591,7 @@ app.post('/api/admin/products', checkAdminAuth, (req, res) => {
     videos = [],
     description = '',
     care_notes = '',
+    blog_article = '',
     featured = false,
     is_frozen = false,
     freeze_reason = '',
@@ -613,10 +614,10 @@ app.post('/api/admin/products', checkAdminAuth, (req, res) => {
     .prepare(`
       INSERT INTO products (
         name, slug, category_id, price, mrp, in_stock, stock_qty,
-        images, videos, description, care_notes, featured, is_frozen, freeze_reason,
+        images, videos, description, care_notes, blog_article, featured, is_frozen, freeze_reason,
         is_best_seller, offer_badge, light_level, co2_level, difficulty, placement
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
     .run(
       name.trim(),
@@ -630,6 +631,7 @@ app.post('/api/admin/products', checkAdminAuth, (req, res) => {
       JSON.stringify(cleanVideos),
       String(description).trim(),
       String(care_notes).trim(),
+      String(blog_article || '').trim(),
       featured ? 1 : 0,
       is_frozen ? 1 : 0,
       String(freeze_reason || '').trim(),
@@ -665,7 +667,7 @@ app.put('/api/admin/products/:id', checkAdminAuth, (req, res) => {
   db.prepare(`
     UPDATE products
     SET name = ?, slug = ?, category_id = ?, price = ?, mrp = ?, in_stock = ?,
-        stock_qty = ?, images = ?, videos = ?, description = ?, care_notes = ?,
+        stock_qty = ?, images = ?, videos = ?, description = ?, care_notes = ?, blog_article = ?,
         featured = ?, is_frozen = ?, freeze_reason = ?, is_best_seller = ?, offer_badge = ?,
         light_level = ?, co2_level = ?, difficulty = ?, placement = ?
     WHERE id = ?
@@ -681,6 +683,7 @@ app.put('/api/admin/products/:id', checkAdminAuth, (req, res) => {
     JSON.stringify(nextVideos),
     b.description !== undefined ? String(b.description).trim() : existing.description,
     b.care_notes !== undefined ? String(b.care_notes).trim() : existing.care_notes,
+    b.blog_article !== undefined ? String(b.blog_article || '').trim() : (existing.blog_article || ''),
     b.featured !== undefined ? (b.featured ? 1 : 0) : existing.featured,
     b.is_frozen !== undefined ? (b.is_frozen ? 1 : 0) : existing.is_frozen,
     b.freeze_reason !== undefined ? String(b.freeze_reason || '').trim() : existing.freeze_reason,

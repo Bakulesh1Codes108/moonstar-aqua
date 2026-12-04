@@ -3,12 +3,12 @@
 @layer base {
   body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    background-attachment: fixed;
+    background-color: #EFF7F4;
     background-image:
-      radial-gradient(circle at 12% 8%, rgba(16, 185, 129, 0.14), transparent 36%),
-      radial-gradient(circle at 88% 16%, rgba(14, 165, 233, 0.12), transparent 38%),
-      radial-gradient(circle at 50% 85%, rgba(20, 184, 166, 0.10), transparent 45%),
-      linear-gradient(135deg, #E8F4F0 0%, #F3FAF8 50%, #E5F0F5 100%);
+      radial-gradient(circle at 12% 8%, rgba(16, 185, 129, 0.12), transparent 36%),
+      radial-gradient(circle at 88% 16%, rgba(14, 165, 233, 0.10), transparent 38%),
+      linear-gradient(135deg, #ECF6F2 0%, #F7FBFA 50%, #EAF3F7 100%);
+    color: #11221B;
   }
 
   .font-display {
@@ -25,28 +25,206 @@
   }
 }
 
-/* Reusable Aqua Glassmorphism Surfaces */
+/* Lightweight Aqua Glassmorphism Surfaces */
 .glass-panel {
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.75);
-  box-shadow: 0 8px 32px rgba(11, 59, 46, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.80);
+  backdrop-filter: blur(12px) saturate(145%);
+  -webkit-backdrop-filter: blur(12px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 8px 28px rgba(11, 59, 46, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .glass-card {
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(16px) saturate(155%);
-  -webkit-backdrop-filter: blur(16px) saturate(155%);
-  border: 1px solid rgba(255, 255, 255, 0.82);
-  box-shadow: 0 8px 26px rgba(11, 59, 46, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(10px) saturate(140%);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow: 0 8px 24px rgba(11, 59, 46, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.92);
 }
 
 .glass-header {
-  background: rgba(255, 255, 255, 0.74);
-  backdrop-filter: blur(20px) saturate(175%);
-  -webkit-backdrop-filter: blur(20px) saturate(175%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.65);
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(14px) saturate(155%);
+  -webkit-backdrop-filter: blur(14px) saturate(155%);
+  border-bottom: 1px solid rgba(11, 59, 46, 0.08);
+}
+
+/* Liquid Neumorphic Tactile Buttons (GPU-friendly, 0 layout thrash) */
+.neu-btn,
+.neu-btn-primary,
+.neu-btn-amber,
+.neu-btn-dark {
+  position: relative;
+  overflow: hidden;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+}
+
+.neu-btn {
+  background: linear-gradient(145deg, #ffffff, #edf4f0);
+  box-shadow:
+    5px 5px 12px rgba(11, 59, 46, 0.11),
+    -4px -4px 10px rgba(255, 255, 255, 0.95),
+    inset 0 1px 1px rgba(255, 255, 255, 0.95);
+}
+
+.neu-btn-primary {
+  background: linear-gradient(145deg, #127157, #094534);
+  color: #ffffff;
+  box-shadow:
+    5px 6px 14px rgba(9, 69, 52, 0.28),
+    -3px -3px 10px rgba(255, 255, 255, 0.5),
+    inset 0 1px 1px rgba(255, 255, 255, 0.35);
+}
+
+.neu-btn-amber {
+  background: linear-gradient(145deg, #fbbf24, #d97706);
+  color: #0b2b22;
+  box-shadow:
+    0 8px 18px rgba(217, 119, 6, 0.32),
+    inset 0 1px 1px rgba(255, 255, 255, 0.55);
+}
+
+.neu-btn-dark {
+  background: linear-gradient(145deg, #163d31, #09211a);
+  color: #ffffff;
+  box-shadow:
+    0 8px 18px rgba(7, 25, 20, 0.34),
+    inset 0 1px 1px rgba(255, 255, 255, 0.28);
+}
+
+.neu-btn::after,
+.neu-btn-primary::after,
+.neu-btn-amber::after,
+.neu-btn-dark::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 25%, rgba(255, 255, 255, 0.26) 50%, transparent 75%);
+  transform: translateX(-110%);
+  transition: transform 420ms ease;
+  pointer-events: none;
+}
+
+.neu-btn:hover::after,
+.neu-btn-primary:hover::after,
+.neu-btn-amber:hover::after,
+.neu-btn-dark:hover::after {
+  transform: translateX(110%);
+}
+
+.neu-btn:active,
+.neu-btn-primary:active,
+.neu-btn-amber:active,
+.neu-btn-dark:active {
+  transform: scale(0.97);
+}
+
+/* Verification Trust Ink Stamp styling */
+.trust-stamp {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.9), rgba(236, 253, 245, 0.8));
+  border: 1.5px dashed rgba(13, 92, 70, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* =========================================================
+   Sleek Black Dark Theme (instant CSS toggle, zero JS lag)
+   ========================================================= */
+html[data-theme="dark"] body {
+  background-color: #070B09;
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(16, 185, 129, 0.14), transparent 36%),
+    radial-gradient(circle at 88% 18%, rgba(14, 165, 233, 0.10), transparent 38%),
+    linear-gradient(135deg, #060908 0%, #0B110E 55%, #070C0D 100%);
+  color: #EEF6F1;
+}
+
+html[data-theme="dark"] .glass-panel,
+html[data-theme="dark"] .glass-card {
+  background: rgba(16, 23, 20, 0.84);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="dark"] .glass-header {
+  background: rgba(10, 15, 13, 0.88);
+  border-bottom-color: rgba(255, 255, 255, 0.10);
+}
+
+html[data-theme="dark"] .neu-btn {
+  background: linear-gradient(145deg, #1b2520, #111714);
+  color: #EEF6F1;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow:
+    5px 5px 12px rgba(0, 0, 0, 0.6),
+    -3px -3px 10px rgba(255, 255, 255, 0.04),
+    inset 0 1px 1px rgba(255, 255, 255, 0.10);
+}
+
+html[data-theme="dark"] .trust-stamp {
+  background: linear-gradient(145deg, rgba(16, 29, 23, 0.92), rgba(11, 20, 16, 0.92));
+  border-color: rgba(74, 222, 128, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+html[data-theme="dark"] .bg-white,
+html[data-theme="dark"] [class*="bg-white/"],
+html[data-theme="dark"] [class*="bg-[#FAFDFB]"],
+html[data-theme="dark"] [class*="bg-[#F7FAF8]"],
+html[data-theme="dark"] [class*="bg-[#F6F9F7]"],
+html[data-theme="dark"] [class*="bg-[#F4FAF7]"],
+html[data-theme="dark"] [class*="bg-[#F3F8F5]"],
+html[data-theme="dark"] [class*="bg-[#F2F8F5]"],
+html[data-theme="dark"] [class*="bg-[#F1F6F3]"],
+html[data-theme="dark"] [class*="bg-[#F1F5F3]"],
+html[data-theme="dark"] [class*="bg-[#EFF7F3]"],
+html[data-theme="dark"] [class*="bg-[#EFF5F1]"],
+html[data-theme="dark"] [class*="bg-[#EAF3EE]"],
+html[data-theme="dark"] [class*="bg-[#E6F2EC]"] {
+  background-color: #131B17 !important;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  background-color: #101814 !important;
+  color: #EEF6F1 !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+html[data-theme="dark"] [class*="text-[#0B3B2E]"],
+html[data-theme="dark"] [class*="text-[#11221B]"],
+html[data-theme="dark"] [class*="text-[#143326]"],
+html[data-theme="dark"] [class*="text-[#1E3A2F]"],
+html[data-theme="dark"] [class*="text-[#1F352B]"],
+html[data-theme="dark"] [class*="text-[#2B463B]"],
+html[data-theme="dark"] [class*="text-[#2C463B]"],
+html[data-theme="dark"] [class*="text-[#2E4A3E]"],
+html[data-theme="dark"] [class*="text-[#344E43]"],
+html[data-theme="dark"] [class*="text-[#355246]"],
+html[data-theme="dark"] [class*="text-[#3D594D]"],
+html[data-theme="dark"] [class*="text-[#3D5C4E]"],
+html[data-theme="dark"] [class*="text-[#436053]"],
+html[data-theme="dark"] [class*="text-[#4D6B5E]"],
+html[data-theme="dark"] [class*="text-[#4E695D]"] {
+  color: #ECF5EF !important;
+}
+
+html[data-theme="dark"] [class*="text-[#4F6B5E]"],
+html[data-theme="dark"] [class*="text-[#587266]"],
+html[data-theme="dark"] [class*="text-[#5A7569]"],
+html[data-theme="dark"] [class*="text-[#6B8277]"],
+html[data-theme="dark"] [class*="text-[#6F877B]"],
+html[data-theme="dark"] [class*="text-[#879E93]"] {
+  color: #9BB7A9 !important;
+}
+
+html[data-theme="dark"] [class*="text-[#0D5C46]"] {
+  color: #4ADE80 !important;
+}
+
+html[data-theme="dark"] [class*="border-[#"] {
+  border-color: rgba(255, 255, 255, 0.13);
 }
 
 /* Custom subtle scrollbars for horizontal category pills */
@@ -66,5 +244,6 @@
   body {
     background: #ffffff !important;
     background-image: none !important;
+    color: #000000 !important;
   }
 }

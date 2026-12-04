@@ -11,13 +11,15 @@ import {
   Package,
   Store,
   ArrowRight,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import MoonstarLogo from './MoonstarLogo';
 import { buildWhatsAppLink, formatINR } from '../utils/whatsapp';
 
 export default function Navbar() {
-  const { settings, categories, products, activePromotions, cartCount } = useStore();
+  const { settings, categories, products, activePromotions, cartCount, theme, toggleTheme } = useStore();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [shopDropOpen, setShopDropOpen] = useState(false);
   const [mobileShopOpen, setMobileShopOpen] = useState(false);
@@ -216,12 +218,26 @@ export default function Navbar() {
 
           {/* Right: Actions */}
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to white light theme' : 'Switch to black dark theme'}
+              title={theme === 'dark' ? 'Switch to White Theme' : 'Switch to Black Dark Theme'}
+              className="neu-btn flex h-10 w-10 items-center justify-center rounded-xl border border-[#DDE7E1] text-[#0B3B2E]"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-4.5 w-4.5 text-[#FBBF24]" />
+              ) : (
+                <Moon className="h-4.5 w-4.5 text-[#0D5C46]" />
+              )}
+            </button>
+
             <a
               href={waHref}
               target="_blank"
               rel="noreferrer"
               title="Chat on WhatsApp"
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#D4E8DC] bg-[#ECFDF3] text-[#15803D] transition hover:bg-[#DCFCE7]"
+              className="neu-btn flex h-10 w-10 items-center justify-center rounded-xl border border-[#D4E8DC] text-[#15803D]"
             >
               <MessageCircle className="h-5 w-5" />
             </a>
@@ -232,7 +248,7 @@ export default function Navbar() {
                 onClick={() => setQuickSearchOpen((v) => !v)}
                 aria-label="Live plant search"
                 title="Quick search plants"
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#DDE7E1] bg-[#F6F9F7] text-[#11221B] transition hover:bg-[#EAF3EE]"
+                className="neu-btn flex h-10 w-10 items-center justify-center rounded-xl border border-[#DDE7E1] text-[#11221B]"
               >
                 <Search className="h-5 w-5" />
               </button>
@@ -319,7 +335,7 @@ export default function Navbar() {
             <Link
               to="/cart"
               aria-label={`Cart, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`}
-              className="relative flex h-10 items-center gap-2 rounded-xl bg-[#0B3B2E] px-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0F513E]"
+              className="neu-btn-primary relative flex h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-bold text-white"
             >
               <ShoppingBag className="h-4 w-4" />
               <span className="hidden sm:inline">Cart</span>

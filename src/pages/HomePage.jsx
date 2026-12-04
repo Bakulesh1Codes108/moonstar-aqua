@@ -181,7 +181,7 @@ export default function HomePage() {
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <a
                   href="#catalog"
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#F59E0B] px-5 py-3 text-sm font-extrabold text-[#0B2B22] shadow-lg transition hover:bg-[#FBBF24]"
+                  className="neu-btn-amber inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-extrabold text-[#0B2B22]"
                 >
                   Shop Live Plants
                   <ArrowRight className="h-4 w-4" />
@@ -590,7 +590,7 @@ export default function HomePage() {
       <div className="fixed bottom-4 left-0 right-0 z-30 flex flex-col items-center gap-2.5 px-4 pointer-events-none">
         <button
           onClick={() => setCatModalOpen(true)}
-          className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-[#11221B] px-5 py-2.5 text-xs font-extrabold text-white shadow-xl ring-1 ring-white/15 transition hover:scale-105 hover:bg-[#0B3B2E]"
+          className="neu-btn-dark pointer-events-auto inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-extrabold text-white ring-1 ring-white/20"
         >
           <LayoutGrid className="h-4 w-4 text-[#7EE2B8]" />
           All Categories ({groupedSections.length})
@@ -599,7 +599,7 @@ export default function HomePage() {
         {cartCount > 0 && (
           <Link
             to="/cart"
-            className="pointer-events-auto flex w-full max-w-md items-center justify-between rounded-2xl bg-[#0B3B2E] px-4 py-3 text-white shadow-2xl ring-1 ring-white/15 transition hover:bg-[#0F513E]"
+            className="neu-btn-primary pointer-events-auto flex w-full max-w-md items-center justify-between rounded-2xl px-4 py-3 text-white ring-1 ring-white/20"
           >
             <div className="flex items-center gap-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15">
@@ -612,7 +612,7 @@ export default function HomePage() {
                 <p className="text-sm font-extrabold">{formatINR(itemTotal)} + delivery</p>
               </div>
             </div>
-            <span className="inline-flex items-center gap-1 rounded-xl bg-[#F59E0B] px-3.5 py-2 text-xs font-extrabold text-[#0B2B22]">
+            <span className="neu-btn-amber inline-flex items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-extrabold text-[#0B2B22]">
               View Cart <ArrowRight className="h-3.5 w-3.5" />
             </span>
           </Link>

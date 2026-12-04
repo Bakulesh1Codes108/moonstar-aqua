@@ -5,6 +5,7 @@ const StoreContext = createContext(null);
 const CART_KEY = 'lotus_aquascapers_cart_v1';
 const ORDERS_KEY = 'lotus_aquascapers_my_orders_v1';
 const WISHLIST_KEY = 'moonstar_aqua_wishlist_v1';
+const THEME_KEY = 'moonstar_theme_v1';
 
 export function StoreProvider({ children }) {
   const [settings, setSettings] = useState({});
@@ -13,6 +14,14 @@ export function StoreProvider({ children }) {
   const [activePromotions, setActivePromotions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
+
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
 
   const [wishlist, setWishlist] = useState(() => {
     try {
@@ -78,6 +87,19 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     localStorage.setItem(WISHLIST_KEY, JSON.stringify(wishlist));
   }, [wishlist]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   const toggleWishlist = useCallback(
     (product) => {
@@ -203,6 +225,8 @@ export function StoreProvider({ children }) {
         rememberOrderCode,
         wishlist,
         toggleWishlist,
+        theme,
+        toggleTheme,
         toast,
         showToast,
       }}

@@ -29,17 +29,17 @@ const CITY_CLUSTERS = [
   'Ahmedabad & Surat',
 ];
 
-// Natural human-paced relative timing spanning 5–59 mins (never robotic +2/+2 steps)
-const REALISTIC_TIME_LABELS = [
-  '6 mins ago',
-  '11 mins ago',
-  '14 mins ago',
-  '18 mins ago',
-  '23 mins ago',
+const LIVE_TIME_LABELS = [
+  'just now',
+  '3 mins ago',
+  '7 mins ago',
+  '12 mins ago',
+  '17 mins ago',
+  '22 mins ago',
   '29 mins ago',
-  '37 mins ago',
+  '36 mins ago',
   '44 mins ago',
-  '52 mins ago',
+  '54 mins ago',
   'within the last hour',
 ];
 
@@ -49,15 +49,37 @@ function randomInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
+function pickDistinctBuyers(count) {
+  const pool = [...BUYER_NAMES];
+  const picked = [];
+  while (picked.length < count && pool.length > 0) {
+    const idx = randomInt(0, pool.length - 1);
+    picked.push(pool.splice(idx, 1)[0]);
+  }
+  return picked;
+}
+
 function generateSocialEvent(activeProducts) {
   const product = activeProducts[randomInt(0, activeProducts.length - 1)];
   const roll = Math.random();
 
-  if (roll < 0.42) {
-    // Multi-buyer group purchase (2 to 6 buyers)
+  if (roll < 0.34) {
+    // Pattern 1: All 3 buyers grouped together in ONE single notification randomly
+    const trio = pickDistinctBuyers(3);
+    const ago = LIVE_TIME_LABELS[randomInt(1, LIVE_TIME_LABELS.length - 1)];
+    return {
+      kind: 'group',
+      headline: `${trio[0].name} (${trio[0].city}), ${trio[1].name} (${trio[1].city}) & ${trio[2].name} (${trio[2].city}) bought`,
+      product,
+      subline: `3 verified prepaid orders • ${ago}`,
+    };
+  }
+
+  if (roll < 0.64) {
+    // Pattern 2: Random number of people buying across city clusters
     const count = randomInt(2, 6);
     const cluster = CITY_CLUSTERS[randomInt(0, CITY_CLUSTERS.length - 1)];
-    const ago = REALISTIC_TIME_LABELS[randomInt(1, REALISTIC_TIME_LABELS.length - 1)];
+    const ago = LIVE_TIME_LABELS[randomInt(0, LIVE_TIME_LABELS.length - 1)];
     return {
       kind: 'group',
       headline: `${count} aquascapers in ${cluster} ordered`,
@@ -66,10 +88,10 @@ function generateSocialEvent(activeProducts) {
     };
   }
 
-  if (roll < 0.72) {
-    // Single named Indian buyer with organic 5–58 min gap
+  if (roll < 0.88) {
+    // Pattern 3: Single real-time buyer
     const buyer = BUYER_NAMES[randomInt(0, BUYER_NAMES.length - 1)];
-    const ago = REALISTIC_TIME_LABELS[randomInt(0, REALISTIC_TIME_LABELS.length - 1)];
+    const ago = LIVE_TIME_LABELS[randomInt(0, LIVE_TIME_LABELS.length - 1)];
     return {
       kind: 'single',
       headline: `${buyer.name} from ${buyer.city}, ${buyer.state} bought`,
@@ -78,14 +100,14 @@ function generateSocialEvent(activeProducts) {
     };
   }
 
-  // Calm live interest / recent batch pulse
+  // Pattern 4: Live recent browsing momentum
   const viewers = randomInt(3, 8);
-  const windowMin = randomInt(15, 25);
+  const windowMin = randomInt(14, 26);
   return {
     kind: 'browsing',
-    headline: `${viewers} hobbyists checked out stocks in the last ${windowMin} mins`,
+    headline: `${viewers} people picked live plants in the last ${windowMin} mins`,
     product,
-    subline: 'Popular live plant pick across India',
+    subline: 'Real-time store activity',
   };
 }
 
@@ -119,15 +141,15 @@ export default function LiveBuyerToast() {
         setEvent(generateSocialEvent(activeProducts));
         setVisible(true);
 
-        // Stay visible calmly for 7.5s, then rest during a natural quiet gap (18s–36s)
+        // One notification at a time for 6.5–8s, then random quiet pause (14–32s)
         hideTimer = setTimeout(() => {
           setVisible(false);
-          scheduleNext(randomInt(18000, 36000));
-        }, 7500);
+          scheduleNext(randomInt(14000, 32000));
+        }, randomInt(6500, 8000));
       }, initialDelayMs);
     };
 
-    scheduleNext(randomInt(4000, 6500));
+    scheduleNext(randomInt(3000, 5500));
 
     return () => {
       clearTimeout(showTimer);

@@ -16,7 +16,7 @@ export function ensureSeedData() {
     whatsapp_number: '919619001470',
     phone_number: '9619001470',
     email: 'hello@moonstaraqua.in',
-    address: 'Moonstar Aqua Nursery, Mumbai, Maharashtra 400001',
+    address: 'Angel Aquarium, near Maruti Nagar, Ashokvan, Dahisar East, Mumbai - 400068',
     about_us:
       'Moonstar Aqua specializes in healthy, nursery-grown aquatic plants, blooming bowl lotus, shrimp habitats, botanicals, and plant nutrition. Every live plant is moisture-locked and insulated for safe PAN India delivery.',
     upi_id: 'moonstaraqua@upi',
@@ -61,6 +61,9 @@ export function ensureSeedData() {
   db.prepare("UPDATE settings SET value = 'moonstaraqua@upi' WHERE key = 'upi_id' AND value = 'lotusaquascapers@upi'").run();
   db.prepare("UPDATE settings SET value = 'Moonstar Aqua' WHERE key = 'upi_name' AND value = 'The Lotus Aquascapers Aquarium'").run();
   db.prepare("UPDATE settings SET value = 'false' WHERE key = 'cod_enabled'").run();
+  db.prepare(
+    "UPDATE settings SET value = 'Angel Aquarium, near Maruti Nagar, Ashokvan, Dahisar East, Mumbai - 400068' WHERE key = 'address' AND (value LIKE 'Moonstar Aqua Nursery%' OR value LIKE '%Kochi%' OR value LIKE '%Lotus Aquascapers%' OR value = 'Mumbai, Maharashtra 400001')"
+  ).run();
 
   const catCount = db.prepare('SELECT COUNT(*) as cnt FROM categories').get().cnt;
   if (catCount === 0) {

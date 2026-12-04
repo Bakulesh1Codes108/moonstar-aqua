@@ -375,7 +375,7 @@ export default function ProductDetailPage() {
                 ) : (
                   <button
                     onClick={() => addToCart(product, 1)}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border-2 border-[#0D5C46] bg-white py-3.5 text-sm font-extrabold text-[#0D5C46] transition hover:bg-[#EFF7F3]"
+                    className="neu-btn flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#0D5C46]/40 py-3.5 text-sm font-extrabold text-[#0D5C46]"
                   >
                     <ShoppingBag className="h-4 w-4" />
                     Add to Cart
@@ -384,7 +384,7 @@ export default function ProductDetailPage() {
 
                 <button
                   onClick={handleBuyNow}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#0B3B2E] py-3.5 text-sm font-extrabold text-white shadow-md transition hover:bg-[#0F513E]"
+                  className="neu-btn-primary flex flex-1 items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-extrabold text-white"
                 >
                   <Zap className="h-4 w-4 text-[#FBBF24]" />
                   Buy Now
@@ -394,6 +394,88 @@ export default function ProductDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* Verified Nursery Trust-Establishing Ink Stamps */}
+      <section aria-label="Nursery trust guarantees" className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="trust-stamp rounded-2xl p-3.5 text-center">
+          <p className="text-[10px] font-black uppercase tracking-widest text-[#0D5C46]">
+            ✓ Nursery Certified
+          </p>
+          <p className="mt-1 text-xs font-extrabold text-[#0B3B2E]">Algae &amp; Snail Checked</p>
+          <p className="mt-0.5 text-[10px] text-[#587266]">Quarantined healthy stems &amp; tubers</p>
+        </div>
+        <div className="trust-stamp rounded-2xl p-3.5 text-center">
+          <p className="text-[10px] font-black uppercase tracking-widest text-[#0D5C46]">
+            🛡️ Live-Arrival Stamp
+          </p>
+          <p className="mt-1 text-xs font-extrabold text-[#0B3B2E]">100% Transit Protection</p>
+          <p className="mt-0.5 text-[10px] text-[#587266]">Free replacement on 12h unboxing video</p>
+        </div>
+        <div className="trust-stamp rounded-2xl p-3.5 text-center">
+          <p className="text-[10px] font-black uppercase tracking-widest text-[#0D5C46]">
+            💧 Moisture-Locked
+          </p>
+          <p className="mt-1 text-xs font-extrabold text-[#0B3B2E]">No Weekend Delays</p>
+          <p className="mt-0.5 text-[10px] text-[#587266]">Mon–Thu &amp; Sat Air / Mumbai Porter</p>
+        </div>
+        <div className="trust-stamp rounded-2xl p-3.5 text-center">
+          <p className="text-[10px] font-black uppercase tracking-widest text-[#0D5C46]">
+            ⚡ Direct Verified Pay
+          </p>
+          <p className="mt-1 text-xs font-extrabold text-[#0B3B2E]">Zero Gateway Surcharge</p>
+          <p className="mt-0.5 text-[10px] text-[#587266]">Instant WhatsApp receipt + UTR tracking</p>
+        </div>
+      </section>
+
+      {/* Blog-Style Botanical Aquascaping Guide */}
+      <article className="mt-8 rounded-3xl glass-card p-6 sm:p-8 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DCE7E1] pb-4">
+          <div>
+            <span className="inline-block rounded-full bg-[#E6F2EC] px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0D5C46]">
+              Aquascaper Field Guide • Botanical Profile
+            </span>
+            <h2 className="mt-1.5 font-display text-xl font-bold text-[#0B3B2E] sm:text-2xl">
+              How to Grow &amp; Scape {product.name}
+            </h2>
+          </div>
+          <span className="text-xs font-bold text-[#5A7569]">
+            Angel Aquarium • Dahisar East Nursery
+          </span>
+        </div>
+
+        {product.blog_article && product.blog_article.trim() ? (
+          <div className="space-y-3 text-sm leading-relaxed text-[#2C463B] whitespace-pre-line">
+            {product.blog_article}
+          </div>
+        ) : (
+          <div className="grid gap-5 md:grid-cols-3 text-xs leading-relaxed text-[#2C463B]">
+            <div className="rounded-2xl bg-[#FAFDFB] border border-[#E5EDE8] p-4 space-y-1.5">
+              <p className="text-sm font-extrabold text-[#0B3B2E]">1. Why Hobbyists Choose It</p>
+              <p>
+                <strong>{product.name}</strong> is nursery-raised in clean Indian water conditions for{' '}
+                <strong>{product.placement || 'Midground'}</strong> placement. Rated{' '}
+                <strong>{product.difficulty || 'Easy'}</strong> difficulty, it adapts quickly to new planted tanks
+                and helps naturally absorb excess nitrates to keep algae in check.
+              </p>
+            </div>
+            <div className="rounded-2xl bg-[#FAFDFB] border border-[#E5EDE8] p-4 space-y-1.5">
+              <p className="text-sm font-extrabold text-[#0B3B2E]">2. Lighting, Substrate &amp; CO₂</p>
+              <p>
+                Thrives under <strong>{product.light_level || 'Low'}</strong> aquarium lighting (6–8 hrs/day) and{' '}
+                <strong>{product.co2_level === 'Low' ? 'No CO₂ needed' : `${product.co2_level} CO₂`}</strong>.
+                Keep water around 22–27°C (pH 6.2–7.4) with weekly all-in-one macro/micro liquid nutrition for richer foliage.
+              </p>
+            </div>
+            <div className="rounded-2xl bg-[#FAFDFB] border border-[#E5EDE8] p-4 space-y-1.5">
+              <p className="text-sm font-extrabold text-[#0B3B2E]">3. Planting &amp; Unboxing Tip</p>
+              <p>
+                Rinse gently in dechlorinated tank water on arrival. Trim older outer roots lightly before planting
+                with aquascaping tweezers. Any slight melt during week 1 is normal transition growth before fresh submerged shoots emerge.
+              </p>
+            </div>
+          </div>
+        )}
+      </article>
 
       {/* Other Products in Store */}
       {related.length > 0 && (

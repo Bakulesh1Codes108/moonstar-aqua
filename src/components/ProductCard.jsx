@@ -134,7 +134,7 @@ export default function ProductCard({ product }) {
               rel="noreferrer"
               aria-label={`Ask about ${product.name} on WhatsApp`}
               title="Ask on WhatsApp"
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#D4E8DC] bg-[#ECFDF3] text-[#15803D] transition hover:bg-[#DCFCE7]"
+              className="neu-btn flex h-8 w-8 items-center justify-center rounded-xl border border-[#D4E8DC] text-[#15803D]"
             >
               <MessageCircle className="h-3.5 w-3.5" />
             </a>
@@ -169,7 +169,7 @@ export default function ProductCard({ product }) {
               <button
                 onClick={() => addToCart(product, 1)}
                 aria-label={`Add ${product.name} to cart`}
-                className="flex h-8 items-center gap-1 rounded-xl border border-[#0D5C46] bg-[#EFF7F3] px-2.5 text-xs font-extrabold text-[#0D5C46] transition hover:bg-[#0D5C46] hover:text-white"
+                className="neu-btn-primary flex h-8 items-center gap-1 rounded-xl px-3 text-xs font-extrabold text-white"
               >
                 <ShoppingBag className="h-3.5 w-3.5" />
                 ADD

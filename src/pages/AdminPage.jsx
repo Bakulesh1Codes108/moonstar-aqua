@@ -49,6 +49,7 @@ const EMPTY_FORM = {
   videos: [],
   description: '',
   care_notes: '',
+  blog_article: '',
   featured: false,
   is_frozen: false,
   freeze_reason: '',
@@ -204,6 +205,7 @@ export default function AdminPage() {
       videos: p.videos || [],
       description: p.description || '',
       care_notes: p.care_notes || '',
+      blog_article: p.blog_article || '',
       featured: Boolean(p.featured),
       is_frozen: Boolean(p.is_frozen),
       freeze_reason: p.freeze_reason || '',
@@ -1884,6 +1886,19 @@ export default function AdminPage() {
                   value={form.care_notes}
                   onChange={(e) => setForm({ ...form, care_notes: e.target.value })}
                   placeholder="e.g. Medium light • No CO2 required • Shrimp safe"
+                  className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3.5 py-2 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">
+                  Detailed Blog Guide / Botanical Article (Optional — shown on Product Page)
+                </label>
+                <textarea
+                  rows={4}
+                  value={form.blog_article}
+                  onChange={(e) => setForm({ ...form, blog_article: e.target.value })}
+                  placeholder="Write detailed habitat background, planting steps, light/fertilizer schedule & aquascape tips..."
                   className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3.5 py-2 text-sm"
                 />
               </div>

@@ -43,6 +43,7 @@ db.exec(`
     videos TEXT DEFAULT '[]',
     description TEXT DEFAULT '',
     care_notes TEXT DEFAULT '',
+    blog_article TEXT DEFAULT '',
     featured INTEGER DEFAULT 0,
     is_frozen INTEGER DEFAULT 0,
     freeze_reason TEXT DEFAULT '',
@@ -142,6 +143,9 @@ if (!prodCols.includes('difficulty')) {
 }
 if (!prodCols.includes('placement')) {
   db.exec("ALTER TABLE products ADD COLUMN placement TEXT DEFAULT 'Midground'");
+}
+if (!prodCols.includes('blog_article')) {
+  db.exec("ALTER TABLE products ADD COLUMN blog_article TEXT DEFAULT ''");
 }
 const ordColsAfter = db.prepare('PRAGMA table_info(orders)').all().map((c) => c.name);
 if (!ordColsAfter.includes('free_gift_included')) {

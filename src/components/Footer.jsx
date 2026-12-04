@@ -55,7 +55,10 @@ export default function Footer() {
           <h4 className="text-xs font-bold uppercase tracking-wider text-[#7EE2B8]">Visit Us</h4>
           <p className="flex items-start gap-2 text-xs leading-relaxed text-[#D0E4DA]">
             <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#7EE2B8]" />
-            <span>{settings.address || 'Mumbai, Maharashtra 400001'}</span>
+            <span>
+              {settings.address ||
+                'Angel Aquarium, near Maruti Nagar, Ashokvan, Dahisar East, Mumbai - 400068'}
+            </span>
           </p>
           <div className="flex flex-wrap gap-1.5 pt-2 text-[10px] font-bold text-[#A7F3D0]">
             <span className="rounded-md bg-white/10 px-2 py-0.5">UPI</span>
