@@ -4,6 +4,7 @@ const StoreContext = createContext(null);
 
 const CART_KEY = 'lotus_aquascapers_cart_v1';
 const ORDERS_KEY = 'lotus_aquascapers_my_orders_v1';
+const WISHLIST_KEY = 'moonstar_aqua_wishlist_v1';
 
 export function StoreProvider({ children }) {
   const [settings, setSettings] = useState({});
@@ -12,6 +13,15 @@ export function StoreProvider({ children }) {
   const [activePromotions, setActivePromotions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
+
+  const [wishlist, setWishlist] = useState(() => {
+    try {
+      const saved = localStorage.getItem(WISHLIST_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
 
   const [cart, setCart] = useState(() => {
     try {
@@ -64,6 +74,25 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     localStorage.setItem(ORDERS_KEY, JSON.stringify(myOrderCodes));
   }, [myOrderCodes]);
+
+  useEffect(() => {
+    localStorage.setItem(WISHLIST_KEY, JSON.stringify(wishlist));
+  }, [wishlist]);
+
+  const toggleWishlist = useCallback(
+    (product) => {
+      if (!product?.id) return;
+      setWishlist((prev) => {
+        const exists = prev.includes(product.id);
+        const next = exists ? prev.filter((id) => id !== product.id) : [product.id, ...prev];
+        showToast(
+          exists ? `Removed "${product.name}" from Saved Plants` : `Saved "${product.name}" to Wishlist ❤️`
+        );
+        return next;
+      });
+    },
+    [showToast]
+  );
 
   const addToCart = useCallback(
     (product, qty = 1) => {
@@ -172,6 +201,8 @@ export function StoreProvider({ children }) {
         replaceCartFromOrder,
         myOrderCodes,
         rememberOrderCode,
+        wishlist,
+        toggleWishlist,
         toast,
         showToast,
       }}

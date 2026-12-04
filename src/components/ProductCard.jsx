@@ -1,13 +1,14 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Minus, ShoppingBag, MessageCircle, Snowflake, Star } from 'lucide-react';
+import { Plus, Minus, ShoppingBag, MessageCircle, Snowflake, Star, Heart } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import ProductMedia from './ProductMedia';
 import { buildWhatsAppLink, discountPercent, formatINR } from '../utils/whatsapp';
 
 export default function ProductCard({ product }) {
-  const { settings, cart, addToCart, updateCartQty } = useStore();
+  const { settings, cart, addToCart, updateCartQty, wishlist, toggleWishlist } = useStore();
   const cartItem = cart.find((i) => i.productId === product.id);
+  const isSaved = wishlist.includes(product.id);
   const displayPrice = Number(product.effective_price ?? product.price);
   const compareMrp = product.mrp
     ? Number(product.mrp)
@@ -45,8 +46,26 @@ export default function ProductCard({ product }) {
           )}
         </div>
 
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleWishlist(product);
+          }}
+          aria-label={isSaved ? `Remove ${product.name} from Saved Plants` : `Save ${product.name} to Wishlist`}
+          title={isSaved ? 'Saved in Wishlist' : 'Save to Wishlist'}
+          className={`absolute right-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-md transition ${
+            isSaved
+              ? 'bg-rose-500 text-white shadow-sm'
+              : 'bg-white/85 text-[#4D6B5E] hover:bg-white hover:text-rose-500 shadow-xs'
+          }`}
+        >
+          <Heart className={`h-4 w-4 ${isSaved ? 'fill-white' : ''}`} />
+        </button>
+
         {product.is_best_seller && !product.is_frozen && (
-          <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-[#0B3B2E]/90 px-2.5 py-0.5 text-[10px] font-extrabold text-[#FBBF24] shadow-xs">
+          <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-[#0B3B2E]/90 px-2.5 py-0.5 text-[10px] font-extrabold text-[#FBBF24] shadow-xs">
             <Star className="h-3 w-3 fill-[#FBBF24]" /> Best Seller
           </span>
         )}

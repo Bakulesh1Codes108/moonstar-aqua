@@ -11,6 +11,7 @@ import {
   Sparkles,
   Droplets,
   Truck,
+  Heart,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/ProductCard';
@@ -20,7 +21,7 @@ import { discountPercent, formatINR } from '../utils/whatsapp';
 export default function ProductDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { settings, products, cart, addToCart, updateCartQty, showToast } = useStore();
+  const { settings, products, cart, addToCart, updateCartQty, showToast, wishlist, toggleWishlist } = useStore();
   const [product, setProduct] = useState(null);
   const [activeImg, setActiveImg] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -177,11 +178,25 @@ export default function ProductDetailPage() {
         {/* Details & CTAs */}
         <div className="flex flex-col justify-between space-y-6 lg:col-span-6">
           <div className="space-y-4">
-            {product.category_name && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F2EC] px-3 py-1 text-xs font-bold text-[#0D5C46]">
-                {product.category_emoji} {product.category_name}
-              </span>
-            )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {product.category_name && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F2EC] px-3 py-1 text-xs font-bold text-[#0D5C46]">
+                  {product.category_emoji} {product.category_name}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => toggleWishlist(product)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold transition ${
+                  wishlist.includes(product.id)
+                    ? 'border-rose-500 bg-rose-500 text-white'
+                    : 'border-[#DCE7E1] bg-white text-[#436053] hover:border-rose-300 hover:text-rose-600'
+                }`}
+              >
+                <Heart className={`h-3.5 w-3.5 ${wishlist.includes(product.id) ? 'fill-white' : ''}`} />
+                {wishlist.includes(product.id) ? 'Saved' : 'Save Plant'}
+              </button>
+            </div>
 
             <h1 className="font-display text-2xl font-bold text-[#0B3B2E] sm:text-3xl">{product.name}</h1>
 
@@ -271,6 +286,18 @@ export default function ProductDetailPage() {
                 <p className="text-[10px] font-bold uppercase text-amber-800">Placement</p>
                 <p className="mt-0.5 font-extrabold text-amber-950">{product.placement || 'Midground'}</p>
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#355246]">
+              <span className="rounded-lg border border-[#DCE7E1] bg-white/80 px-2.5 py-1">
+                🌡️ Ideal Temp: 22–27°C
+              </span>
+              <span className="rounded-lg border border-[#DCE7E1] bg-white/80 px-2.5 py-1">
+                ⚗️ Ideal pH: 6.2–7.4
+              </span>
+              <span className="rounded-lg border border-[#DCE7E1] bg-white/80 px-2.5 py-1">
+                ✓ Algae &amp; Pest Inspected
+              </span>
             </div>
 
             {product.description && (

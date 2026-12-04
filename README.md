@@ -9,10 +9,14 @@ Full-stack e-commerce storefront & WhatsApp/Direct-UPI order platform for **MOON
   - Frosted glassmorphism theme (`.glass-header`, `.glass-panel`, `.glass-card`) over an ambient emerald-aqua canvas
   - Custom SVG **Moonstar Fish-in-Moon** logo (`MoonstarLogo`) and matching SVG favicon
 - **Full-Bleed Aquascape Video Hero** (`public/media/aquascape-hero.mp4`) with unobtrusive Play/Pause toggle & Trust & Proof strip
-- **Aquascaper Discovery & Tropical Zone-Inspired Storefront**:
-  - Facet filters by **Light** (`Low`, `Medium`, `High`), **Difficulty** (`Easy`, `Medium`, `Advanced`), **Stock**, and **Sort**
-  - Care micro-badges on product cards and a 4-column **Plant Specs** matrix (`Difficulty`, `Light`, `CO₂`, `Placement`) on product pages
-  - Interactive **Aquascaping & Live-Plant Delivery FAQ** accordion
+- **Aquascaper Discovery (Tropical Zone + BunnyCart-Inspired UX)**:
+  - Instant **Header Live Search Autocomplete** by plant name, category, light, or placement
+  - **Wishlist (`❤️ Saved`)** persistence + facet filters by **Light**, **Difficulty**, **Placement**, **Stock**, and **Sort**
+  - Care micro-badges on product cards, a 4-column **Plant Specs** matrix (`Difficulty`, `Light`, `CO₂`, `Placement`), and **Water Parameters** (`Temp: 22–27°C · pH: 6.2–7.4`) on product pages
+  - **"Start Small. Grow Big."** 4-step beginner aquascape guide & interactive **FAQ Accordion**
+- **Floating Tropical-Style Chat Concierge & Organic Social Proof**:
+  - Bottom-right frosted **Chat Box Widget** (`Ask an Expert`, `Join VIP Community`, Beginner Plant Picks, Shipping Info, Order Tracker, and direct WhatsApp composer)
+  - Calm, human-paced **Bottom-Left Activity Proof** mixing group orders (`2–6 aquascapers`), live browsing interest, and single Indian buyers across organic 5–59 minute intervals
 - **Customizable Store Headers & Pause Banner** (`Store & UPI Settings` in `/admin`):
   - Custom top announcement bar + toggleable `"Orders Are Paused"` operational header notice
 - **Prepaid Direct UPI + WhatsApp Checkout (No COD)**:
@@ -22,7 +26,6 @@ Full-stack e-commerce storefront & WhatsApp/Direct-UPI order platform for **MOON
   - UPI Split Pay for orders above `₹2,000`
   - Exact WhatsApp receipt format with shareable `/order-status/<code>` link
 - **Indian Customer UX & Rewards**:
-  - Bottom-right live Indian buyer social-proof notifications
   - 3-Tier **"Unlock Free Gifts & Shipping"** progress bar + 1-click cross-sells + Gift Wrap (`+₹99`)
   - 6-digit Indian PIN code delivery estimator & 3-Step Live-Arrival Guarantee
   - Shareable Full Catalog & Printable PDF Price List (`/catalog`)

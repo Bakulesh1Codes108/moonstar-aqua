@@ -16,6 +16,7 @@ import {
   SlidersHorizontal,
   ChevronDown,
   Star,
+  Heart,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/ProductCard';
@@ -45,12 +46,14 @@ const HOMEPAGE_FAQS = [
 ];
 
 export default function HomePage() {
-  const { settings, categories, products, activePromotions, loading, cartCount, itemTotal } = useStore();
+  const { settings, categories, products, activePromotions, loading, cartCount, itemTotal, wishlist } = useStore();
   const [selectedCat, setSelectedCat] = useState('all');
   const [sortBy, setSortBy] = useState('featured');
   const [inStockOnly, setInStockOnly] = useState(false);
+  const [wishlistOnly, setWishlistOnly] = useState(false);
   const [lightFilter, setLightFilter] = useState('ALL');
   const [difficultyFilter, setDifficultyFilter] = useState('ALL');
+  const [placementFilter, setPlacementFilter] = useState('ALL');
   const [openFaq, setOpenFaq] = useState(0);
   const [catModalOpen, setCatModalOpen] = useState(false);
   const [videoPlaying, setVideoPlaying] = useState(true);
@@ -85,8 +88,10 @@ export default function HomePage() {
   const sortedProducts = useMemo(() => {
     const base = products.filter((p) => {
       if (inStockOnly && (!p.in_stock || p.is_frozen)) return false;
+      if (wishlistOnly && !wishlist.includes(p.id)) return false;
       if (lightFilter !== 'ALL' && (p.light_level || 'Low') !== lightFilter) return false;
       if (difficultyFilter !== 'ALL' && (p.difficulty || 'Easy') !== difficultyFilter) return false;
+      if (placementFilter !== 'ALL' && (p.placement || 'Midground') !== placementFilter) return false;
       return true;
     });
     if (sortBy === 'price_asc') {
@@ -96,7 +101,7 @@ export default function HomePage() {
       return [...base].sort((a, b) => Number(b.effective_price ?? b.price) - Number(a.effective_price ?? a.price));
     }
     return base;
-  }, [products, sortBy, inStockOnly, lightFilter, difficultyFilter]);
+  }, [products, sortBy, inStockOnly, wishlistOnly, wishlist, lightFilter, difficultyFilter, placementFilter]);
 
   const bestSellers = useMemo(
     () => sortedProducts.filter((p) => p.is_best_seller && !p.is_frozen).slice(0, 4),
@@ -348,6 +353,33 @@ export default function HomePage() {
             </select>
 
             <select
+              aria-label="Filter by Placement"
+              value={placementFilter}
+              onChange={(e) => setPlacementFilter(e.target.value)}
+              className="rounded-xl border border-white/70 bg-white/75 px-3 py-1.5 text-xs font-bold text-[#11221B]"
+            >
+              <option value="ALL">Placement: All</option>
+              <option value="Foreground">Foreground</option>
+              <option value="Midground">Midground</option>
+              <option value="Background">Background</option>
+              <option value="Floating">Floating</option>
+              <option value="Outdoor / Pond">Outdoor / Pond</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={() => setWishlistOnly((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                wishlistOnly
+                  ? 'border-rose-500 bg-rose-500 text-white shadow-xs'
+                  : 'border-white/70 bg-white/75 text-[#11221B] hover:bg-rose-50'
+              }`}
+            >
+              <Heart className={`h-3.5 w-3.5 ${wishlistOnly ? 'fill-white' : 'text-rose-500'}`} />
+              Saved ({wishlist.length})
+            </button>
+
+            <select
               aria-label="Sort products"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
@@ -470,6 +502,57 @@ export default function HomePage() {
             ))}
           </div>
         )}
+
+        {/* BunnyCart-inspired "Start Small. Grow Big." Aquascape Quick Guide */}
+        <section className="mt-14 rounded-3xl glass-card p-6 sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-xl font-bold text-[#0B3B2E] sm:text-2xl">
+                Start Small. Grow Big.
+              </h2>
+              <p className="mt-1 text-xs text-[#587266]">
+                4 simple steps to build a thriving planted tank or lotus bowl across India
+              </p>
+            </div>
+            <Link
+              to="/catalog"
+              className="rounded-xl border border-[#CBE0D5] bg-white/80 px-3.5 py-2 text-xs font-extrabold text-[#0D5C46] hover:bg-white"
+            >
+              Browse Beginner Price List →
+            </Link>
+          </div>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-2xl border border-white/70 bg-white/75 p-4">
+              <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#0D5C46]">Step 01</p>
+              <p className="mt-1 text-sm font-extrabold text-[#0B3B2E]">Pick Easy &amp; Low Light</p>
+              <p className="mt-1 text-xs leading-relaxed text-[#5A7569]">
+                New tanks do best with hardy Anubias, Java Fern, Floating flora, or Bowl Lotus without CO₂ stress.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/70 bg-white/75 p-4">
+              <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#0D5C46]">Step 02</p>
+              <p className="mt-1 text-sm font-extrabold text-[#0B3B2E]">Match Tank Placement</p>
+              <p className="mt-1 text-xs leading-relaxed text-[#5A7569]">
+                Layer Foreground carpets in front, Midground centerpieces, and tall Background stems behind.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/70 bg-white/75 p-4">
+              <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#0D5C46]">Step 03</p>
+              <p className="mt-1 text-sm font-extrabold text-[#0B3B2E]">Moisture-Locked Transit</p>
+              <p className="mt-1 text-xs leading-relaxed text-[#5A7569]">
+                Same-Day Porter in Mumbai or Mon–Thu &amp; Sat Air dispatch keeps leaves hydrated without weekend delays.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/70 bg-white/75 p-4">
+              <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#0D5C46]">Step 04</p>
+              <p className="mt-1 text-sm font-extrabold text-[#0B3B2E]">Acclimate &amp; Trim</p>
+              <p className="mt-1 text-xs leading-relaxed text-[#5A7569]">
+                Rinse gently in dechlorinated water, plant in 22–27°C water, and claim 12h Live-Arrival cover if needed.
+              </p>
+            </div>
+          </div>
+        </section>
 
         {/* Tropical Zone-inspired Aquascaping & Shipping FAQ Accordion */}
         <section className="mt-14 rounded-3xl glass-card p-6 sm:p-8">

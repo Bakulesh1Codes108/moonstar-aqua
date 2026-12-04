@@ -13,6 +13,7 @@ import PolicyPage from './pages/PolicyPage';
 import AdminPage from './pages/AdminPage';
 import CatalogPage from './pages/CatalogPage';
 import LiveBuyerToast from './components/LiveBuyerToast';
+import ChatBoxWidget from './components/ChatBoxWidget';
 
 function ToastBanner() {
   const { toast } = useStore();
@@ -52,6 +53,7 @@ export default function App() {
           </main>
           <Footer />
           <LiveBuyerToast />
+          <ChatBoxWidget />
         </div>
       </BrowserRouter>
     </StoreProvider>

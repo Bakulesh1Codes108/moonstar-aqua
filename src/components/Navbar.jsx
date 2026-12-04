@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Search,
@@ -10,18 +10,54 @@ import {
   ShieldCheck,
   Package,
   Store,
+  ArrowRight,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import MoonstarLogo from './MoonstarLogo';
-import { buildWhatsAppLink } from '../utils/whatsapp';
+import { buildWhatsAppLink, formatINR } from '../utils/whatsapp';
 
 export default function Navbar() {
-  const { settings, categories, activePromotions, cartCount } = useStore();
+  const { settings, categories, products, activePromotions, cartCount } = useStore();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [shopDropOpen, setShopDropOpen] = useState(false);
   const [mobileShopOpen, setMobileShopOpen] = useState(false);
+  const [quickSearchOpen, setQuickSearchOpen] = useState(false);
+  const [quickQuery, setQuickQuery] = useState('');
+  const searchContainerRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const onDocClick = (e) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target)) {
+        setQuickSearchOpen(false);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setQuickSearchOpen(false);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+
+  const liveMatches = useMemo(() => {
+    const q = quickQuery.trim().toLowerCase();
+    if (!q) return [];
+    return products
+      .filter(
+        (p) =>
+          p.name?.toLowerCase().includes(q) ||
+          p.category_name?.toLowerCase().includes(q) ||
+          p.placement?.toLowerCase().includes(q) ||
+          p.difficulty?.toLowerCase().includes(q) ||
+          p.light_level?.toLowerCase().includes(q)
+      )
+      .slice(0, 6);
+  }, [products, quickQuery]);
 
   const storeName = settings.store_name || 'MOONSTAR AQUA';
   const waHref = buildWhatsAppLink(
@@ -190,13 +226,95 @@ export default function Navbar() {
               <MessageCircle className="h-5 w-5" />
             </a>
 
-            <Link
-              to="/search"
-              title="Search plants"
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#DDE7E1] bg-[#F6F9F7] text-[#11221B] transition hover:bg-[#EAF3EE]"
-            >
-              <Search className="h-5 w-5" />
-            </Link>
+            <div ref={searchContainerRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setQuickSearchOpen((v) => !v)}
+                aria-label="Live plant search"
+                title="Quick search plants"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#DDE7E1] bg-[#F6F9F7] text-[#11221B] transition hover:bg-[#EAF3EE]"
+              >
+                <Search className="h-5 w-5" />
+              </button>
+
+              {quickSearchOpen && (
+                <div className="absolute right-0 top-12 z-50 w-80 sm:w-96 rounded-2xl border border-[#DCE7E1] bg-white/95 p-3 shadow-2xl backdrop-blur-lg">
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      setQuickSearchOpen(false);
+                      navigate(`/search?q=${encodeURIComponent(quickQuery.trim())}`);
+                    }}
+                    className="flex items-center gap-2"
+                  >
+                    <input
+                      type="text"
+                      autoFocus
+                      value={quickQuery}
+                      onChange={(e) => setQuickQuery(e.target.value)}
+                      placeholder="Search lotus, rotala, easy, foreground..."
+                      className="flex-1 rounded-xl border border-[#CFE0D7] bg-white px-3 py-2 text-xs font-semibold text-[#11221B] focus:border-[#0D5C46] focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-xl bg-[#0B3B2E] px-3 py-2 text-xs font-extrabold text-white hover:bg-[#0F513E]"
+                    >
+                      Go
+                    </button>
+                  </form>
+
+                  {quickQuery.trim() ? (
+                    <div className="mt-2.5 max-h-72 overflow-y-auto divide-y divide-[#EFF4F1]">
+                      {liveMatches.length === 0 ? (
+                        <p className="py-3 text-center text-xs text-[#5A7569]">
+                          No plants match "{quickQuery.trim()}"
+                        </p>
+                      ) : (
+                        liveMatches.map((p) => (
+                          <Link
+                            key={p.id}
+                            to={`/product/${p.id}/${p.slug}`}
+                            onClick={() => setQuickSearchOpen(false)}
+                            className="flex items-center justify-between gap-2.5 py-2 px-1.5 rounded-xl hover:bg-[#EFF7F3]"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-extrabold text-[#0B3B2E]">{p.name}</p>
+                              <p className="truncate text-[10px] text-[#5A7569]">
+                                {p.category_name || 'Aquatic Plant'} • {p.difficulty || 'Easy'} •{' '}
+                                {p.placement || 'Midground'}
+                              </p>
+                            </div>
+                            <span className="shrink-0 text-xs font-extrabold text-[#0D5C46]">
+                              {formatINR(p.effective_price ?? p.price)}
+                            </span>
+                          </Link>
+                        ))
+                      )}
+                      <Link
+                        to={`/search?q=${encodeURIComponent(quickQuery.trim())}`}
+                        onClick={() => setQuickSearchOpen(false)}
+                        className="mt-1 flex items-center justify-center gap-1 pt-2 text-xs font-extrabold text-[#0D5C46] hover:underline"
+                      >
+                        Full Search Results <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
+                  ) : (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {['Lotus', 'Low Light', 'Easy', 'Combo', 'Anubias'].map((chip) => (
+                        <button
+                          key={chip}
+                          type="button"
+                          onClick={() => setQuickQuery(chip)}
+                          className="rounded-full border border-[#D5E2DB] bg-[#F4FAF7] px-2.5 py-1 text-[11px] font-bold text-[#0D5C46] hover:bg-[#E1F2EA]"
+                        >
+                          {chip}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
 
             <Link
               to="/cart"
