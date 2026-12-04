@@ -1,0 +1,128 @@
+import { DatabaseSync } from 'node:sqlite';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.resolve(__dirname, '..');
+const dataDir = path.join(rootDir, 'data');
+const uploadsDir = path.join(rootDir, 'uploads');
+
+fs.mkdirSync(dataDir, { recursive: true });
+fs.mkdirSync(uploadsDir, { recursive: true });
+
+export const dbPath = path.join(dataDir, 'store.sqlite');
+export const db = new DatabaseSync(dbPath);
+
+db.exec(`
+  PRAGMA journal_mode = WAL;
+
+  CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    slug TEXT UNIQUE NOT NULL,
+    emoji TEXT DEFAULT '🌿',
+    sort_order INTEGER DEFAULT 0
+  );
+
+  CREATE TABLE IF NOT EXISTS products (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    slug TEXT NOT NULL,
+    category_id INTEGER,
+    price REAL NOT NULL,
+    mrp REAL,
+    in_stock INTEGER DEFAULT 1,
+    stock_qty INTEGER DEFAULT 25,
+    images TEXT DEFAULT '[]',
+    videos TEXT DEFAULT '[]',
+    description TEXT DEFAULT '',
+    care_notes TEXT DEFAULT '',
+    featured INTEGER DEFAULT 0,
+    is_frozen INTEGER DEFAULT 0,
+    is_best_seller INTEGER DEFAULT 0,
+    offer_badge TEXT DEFAULT '',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS promotions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    subtitle TEXT DEFAULT '',
+    badge_text TEXT DEFAULT 'OFFER',
+    discount_percent REAL DEFAULT 0,
+    target_type TEXT DEFAULT 'ALL',
+    target_category_id INTEGER,
+    start_date TEXT DEFAULT '',
+    end_date TEXT DEFAULT '',
+    days_of_week TEXT DEFAULT '0,1,2,3,4,5,6',
+    start_time TEXT DEFAULT '00:00',
+    end_time TEXT DEFAULT '23:59',
+    enabled INTEGER DEFAULT 1,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_number TEXT UNIQUE NOT NULL,
+    short_code TEXT UNIQUE NOT NULL,
+    customer_name TEXT NOT NULL,
+    customer_phone TEXT NOT NULL,
+    address_line TEXT NOT NULL,
+    city TEXT DEFAULT '',
+    state TEXT DEFAULT '',
+    pincode TEXT DEFAULT '',
+    instructions TEXT DEFAULT '',
+    items TEXT NOT NULL,
+    item_total REAL NOT NULL,
+    delivery_charge REAL NOT NULL,
+    grand_total REAL NOT NULL,
+    payment_method TEXT DEFAULT 'UPI_WHATSAPP',
+    payment_status TEXT DEFAULT 'UNPAID',
+    order_status TEXT DEFAULT 'PLACED',
+    utr_number TEXT DEFAULT '',
+    wa_verified INTEGER DEFAULT 0,
+    split_payments TEXT DEFAULT '[]',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS otp_codes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    phone TEXT NOT NULL,
+    code TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    verified INTEGER DEFAULT 0,
+    attempts INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+`);
+
+export { rootDir, uploadsDir };
+
+// Safe column migrations for existing databases
+const prodCols = db.prepare('PRAGMA table_info(products)').all().map((c) => c.name);
+if (!prodCols.includes('videos')) {
+  db.exec("ALTER TABLE products ADD COLUMN videos TEXT DEFAULT '[]'");
+}
+if (!prodCols.includes('is_frozen')) {
+  db.exec('ALTER TABLE products ADD COLUMN is_frozen INTEGER DEFAULT 0');
+}
+if (!prodCols.includes('is_best_seller')) {
+  db.exec('ALTER TABLE products ADD COLUMN is_best_seller INTEGER DEFAULT 0');
+}
+if (!prodCols.includes('offer_badge')) {
+  db.exec("ALTER TABLE products ADD COLUMN offer_badge TEXT DEFAULT ''");
+}
+const ordCols = db.prepare('PRAGMA table_info(orders)').all().map((c) => c.name);
+if (!ordCols.includes('wa_verified')) {
+  db.exec('ALTER TABLE orders ADD COLUMN wa_verified INTEGER DEFAULT 0');
+}
+if (!ordCols.includes('split_payments')) {
+  db.exec("ALTER TABLE orders ADD COLUMN split_payments TEXT DEFAULT '[]'");
+}

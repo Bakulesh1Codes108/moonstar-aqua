@@ -1,0 +1,152 @@
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { Plus, Minus, ShoppingBag, MessageCircle, Snowflake, Star } from 'lucide-react';
+import { useStore } from '../context/StoreContext';
+import ProductMedia from './ProductMedia';
+import { buildWhatsAppLink, discountPercent, formatINR } from '../utils/whatsapp';
+
+export default function ProductCard({ product }) {
+  const { settings, cart, addToCart, updateCartQty } = useStore();
+  const cartItem = cart.find((i) => i.productId === product.id);
+  const displayPrice = Number(product.effective_price ?? product.price);
+  const compareMrp = product.mrp
+    ? Number(product.mrp)
+    : displayPrice < Number(product.price)
+    ? Number(product.price)
+    : null;
+  const off = discountPercent(displayPrice, compareMrp);
+  const askWaHref = buildWhatsAppLink(
+    settings.whatsapp_number || '919619001470',
+    `Hi ${settings.store_name || 'MOONSTAR AQUA'}! Is *${product.name}* (${formatINR(displayPrice)}) currently available?`
+  );
+
+  return (
+    <div className="group flex flex-col overflow-hidden rounded-2xl border border-[#E2EBE6] bg-white shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-[#BFD7CA] hover:shadow-md">
+      <Link to={`/product/${product.id}/${product.slug}`} className="relative aspect-square overflow-hidden bg-[#EFF5F1]">
+        <ProductMedia
+          images={product.images}
+          videos={product.videos}
+          alt={product.name}
+          className={`h-full w-full object-cover transition duration-300 group-hover:scale-105 ${
+            !product.in_stock || product.is_frozen ? 'opacity-60 grayscale-[35%]' : ''
+          }`}
+        />
+
+        <div className="absolute left-2.5 top-2.5 flex flex-col gap-1">
+          {off > 0 && (
+            <span className="w-fit rounded-full bg-[#D97706] px-2.5 py-0.5 text-[11px] font-extrabold tracking-wide text-white shadow-xs">
+              {off}% OFF
+            </span>
+          )}
+          {product.active_promo && (
+            <span className="w-fit rounded-full bg-[#7C3AED] px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white shadow-xs">
+              {product.active_promo.badge_text || 'OFFER'}
+            </span>
+          )}
+        </div>
+
+        {product.is_best_seller && !product.is_frozen && (
+          <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-[#0B3B2E]/90 px-2.5 py-0.5 text-[10px] font-extrabold text-[#FBBF24] shadow-xs">
+            <Star className="h-3 w-3 fill-[#FBBF24]" /> Best Seller
+          </span>
+        )}
+
+        {product.is_frozen ? (
+          <div className="absolute inset-0 flex items-center justify-center bg-slate-900/35">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900/90 px-3 py-1 text-xs font-bold text-sky-200">
+              <Snowflake className="h-3.5 w-3.5" /> Frozen / Paused
+            </span>
+          </div>
+        ) : !product.in_stock ? (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/25">
+            <span className="rounded-full bg-[#11221B]/90 px-3 py-1 text-xs font-bold text-white">
+              Out of Stock
+            </span>
+          </div>
+        ) : null}
+      </Link>
+
+      <div className="flex flex-1 flex-col justify-between p-3.5">
+        <div>
+          {product.category_name && (
+            <p className="mb-1 truncate text-[11px] font-semibold uppercase tracking-wide text-[#4D7C69]">
+              {product.category_emoji} {product.category_name}
+            </p>
+          )}
+          <Link to={`/product/${product.id}/${product.slug}`}>
+            <h3 className="line-clamp-2 text-sm font-bold leading-snug text-[#11221B] group-hover:text-[#0D5C46]">
+              {product.name}
+            </h3>
+          </Link>
+          {product.description && (
+            <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#587266]">{product.description}</p>
+          )}
+          {product.offer_badge && (
+            <span className="mt-1.5 inline-block rounded-md bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-extrabold text-[#B45309]">
+              {product.offer_badge}
+            </span>
+          )}
+        </div>
+
+        <div className="mt-3.5 flex items-center justify-between gap-2 pt-2 border-t border-[#EFF4F1]">
+          <div className="flex flex-wrap items-baseline gap-1.5">
+            <span className="text-base font-extrabold text-[#0B3B2E]">{formatINR(displayPrice)}</span>
+            {compareMrp && Number(compareMrp) > displayPrice && (
+              <span className="text-xs font-medium text-[#879E93] line-through">{formatINR(compareMrp)}</span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <a
+              href={askWaHref}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Ask about ${product.name} on WhatsApp`}
+              title="Ask on WhatsApp"
+              className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#D4E8DC] bg-[#ECFDF3] text-[#15803D] transition hover:bg-[#DCFCE7]"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+            </a>
+
+            {product.is_frozen ? (
+              <span className="rounded-lg bg-sky-50 px-2.5 py-1.5 text-[11px] font-bold text-sky-800">
+                Frozen
+              </span>
+            ) : !product.in_stock ? (
+              <span className="rounded-lg bg-[#F1F5F3] px-2.5 py-1.5 text-[11px] font-bold text-[#6B8277]">
+                Sold Out
+              </span>
+            ) : cartItem ? (
+              <div className="flex items-center rounded-xl border border-[#0D5C46] bg-[#0D5C46] text-white shadow-xs">
+                <button
+                  onClick={() => updateCartQty(product.id, -1)}
+                  aria-label={`Decrease quantity of ${product.name}`}
+                  className="flex h-8 w-7 items-center justify-center rounded-l-xl hover:bg-[#094736]"
+                >
+                  <Minus className="h-3.5 w-3.5" />
+                </button>
+                <span className="min-w-5 text-center text-xs font-extrabold">{cartItem.qty}</span>
+                <button
+                  onClick={() => updateCartQty(product.id, 1)}
+                  aria-label={`Increase quantity of ${product.name}`}
+                  className="flex h-8 w-7 items-center justify-center rounded-r-xl hover:bg-[#094736]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => addToCart(product, 1)}
+                aria-label={`Add ${product.name} to cart`}
+                className="flex h-8 items-center gap-1 rounded-xl border border-[#0D5C46] bg-[#EFF7F3] px-2.5 text-xs font-extrabold text-[#0D5C46] transition hover:bg-[#0D5C46] hover:text-white"
+              >
+                <ShoppingBag className="h-3.5 w-3.5" />
+                ADD
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

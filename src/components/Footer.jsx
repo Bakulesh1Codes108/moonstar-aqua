@@ -1,0 +1,105 @@
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { Phone, Mail, MapPin, MessageCircle, ShieldCheck } from 'lucide-react';
+import { useStore } from '../context/StoreContext';
+import { buildWhatsAppLink } from '../utils/whatsapp';
+
+export default function Footer() {
+  const { settings } = useStore();
+  const storeName = settings.store_name || 'MOONSTAR AQUA';
+  const waHref = buildWhatsAppLink(
+    settings.whatsapp_number || '919619001470',
+    `Hi ${storeName}, I need help with an order.`
+  );
+
+  return (
+    <footer className="mt-16 border-t border-[#D8E5DE] bg-[#0B2B22] text-[#E6F2EC]">
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
+        <div className="space-y-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-xl">🌙</div>
+            <h3 className="font-display text-base font-bold text-white">{storeName}</h3>
+          </div>
+          <p className="text-xs leading-relaxed text-[#B2CEC0]">
+            {settings.about_us ||
+              'Freshwater live aquatic plants, bowl lotus, shrimp habitats & aquascaping nutrition delivered across India.'}
+          </p>
+        </div>
+
+        <div className="space-y-3">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-[#7EE2B8]">Contact Us</h4>
+          <ul className="space-y-2.5 text-xs text-[#D0E4DA]">
+            <li>
+              <a href={`tel:${settings.phone_number || '9619001470'}`} className="flex items-center gap-2 hover:text-white">
+                <Phone className="h-3.5 w-3.5 text-[#7EE2B8]" />
+                {settings.phone_number || '9619001470'}
+              </a>
+            </li>
+            <li>
+              <a href={waHref} target="_blank" rel="noreferrer" className="flex items-center gap-2 hover:text-white">
+                <MessageCircle className="h-3.5 w-3.5 text-[#4ADE80]" />
+                WhatsApp Order Desk
+              </a>
+            </li>
+            <li>
+              <a href={`mailto:${settings.email || 'hello@moonstaraqua.in'}`} className="flex items-center gap-2 hover:text-white">
+                <Mail className="h-3.5 w-3.5 text-[#7EE2B8]" />
+                {settings.email || 'hello@moonstaraqua.in'}
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <div className="space-y-3">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-[#7EE2B8]">Visit Us</h4>
+          <p className="flex items-start gap-2 text-xs leading-relaxed text-[#D0E4DA]">
+            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#7EE2B8]" />
+            <span>{settings.address || 'Mumbai, Maharashtra 400001'}</span>
+          </p>
+          <div className="flex flex-wrap gap-1.5 pt-2 text-[10px] font-bold text-[#A7F3D0]">
+            <span className="rounded-md bg-white/10 px-2 py-0.5">UPI</span>
+            <span className="rounded-md bg-white/10 px-2 py-0.5">GPay</span>
+            <span className="rounded-md bg-white/10 px-2 py-0.5">PhonePe</span>
+            <span className="rounded-md bg-white/10 px-2 py-0.5">Paytm</span>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-[#7EE2B8]">Store Links</h4>
+          <ul className="space-y-2 text-xs text-[#D0E4DA]">
+            <li>
+              <Link to="/orders" className="hover:text-white">
+                Track My Order
+              </Link>
+            </li>
+            <li>
+              <Link to="/policy" className="hover:text-white">
+                Shipping &amp; Payment Policy
+              </Link>
+            </li>
+            <li>
+              <Link to="/policy?tab=terms" className="hover:text-white">
+                Terms &amp; Conditions
+              </Link>
+            </li>
+            <li>
+              <Link to="/policy?tab=privacy" className="hover:text-white">
+                Privacy Policy
+              </Link>
+            </li>
+            <li>
+              <Link to="/admin" className="inline-flex items-center gap-1.5 font-semibold text-[#7EE2B8] hover:text-white">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Owner Admin Panel
+              </Link>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div className="border-t border-white/10 bg-[#071F18] px-4 py-4 text-center text-[11px] text-[#9BBBAE]">
+        © {new Date().getFullYear()} {storeName} • Direct UPI + WhatsApp Checkout Storefront
+      </div>
+    </footer>
+  );
+}

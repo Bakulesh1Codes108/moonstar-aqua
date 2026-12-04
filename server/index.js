@@ -1,0 +1,1017 @@
+import express from 'express';
+import cors from 'cors';
+import multer from 'multer';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { db, rootDir, uploadsDir } from './db.js';
+import { ensureSeedData } from './seed.js';
+
+ensureSeedData();
+
+const app = express();
+const PORT = Number(process.env.PORT || 4000);
+
+app.use(cors());
+app.use(express.json({ limit: '5mb' }));
+app.use('/uploads', express.static(uploadsDir));
+app.use('/images', express.static(path.join(rootDir, 'public', 'images')));
+app.use('/media', express.static(path.join(rootDir, 'public', 'media')));
+
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, uploadsDir),
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname) || '.png';
+    cb(null, `${Date.now()}-${crypto.randomBytes(4).toString('hex')}${ext}`);
+  },
+});
+
+const upload = multer({
+  storage,
+  limits: { fileSize: 30 * 1024 * 1024 },
+});
+
+function slugify(str) {
+  return String(str)
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'item';
+}
+
+function getSettingsObj() {
+  const rows = db.prepare('SELECT key, value FROM settings').all();
+  const obj = {};
+  for (const r of rows) obj[r.key] = r.value;
+  return obj;
+}
+
+function getPublicSettings() {
+  const s = getSettingsObj();
+  const { admin_pin, fast2sms_api_key, otp_webhook_url, telegram_bot_token, telegram_chat_id, ...safe } = s;
+  return safe;
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+async function sendTelegramMessage(htmlText, settings) {
+  const token = String(settings?.telegram_bot_token || '').trim();
+  const chatId = String(settings?.telegram_chat_id || '').trim();
+  if (!token || !chatId) {
+    return { skipped: true, reason: 'Telegram bot token or chat ID not configured' };
+  }
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: htmlText,
+        parse_mode: 'HTML',
+        disable_web_page_preview: true,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      return { ok: false, error: data.description || 'Telegram API error' };
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
+
+function normalizeOtpPhone(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length < 10) return '';
+  return digits.slice(-10);
+}
+
+function checkAdminAuth(req, res, next) {
+  const pin = req.headers['x-admin-pin'] || '';
+  const currentPin = getSettingsObj().admin_pin || 'lotus123';
+  if (pin !== currentPin) {
+    return res.status(401).json({ error: 'Invalid admin PIN' });
+  }
+  next();
+}
+
+function getIstParts() {
+  const now = new Date();
+  const istStr = now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' });
+  const istDate = new Date(istStr);
+  const yyyy = istDate.getFullYear();
+  const mm = String(istDate.getMonth() + 1).padStart(2, '0');
+  const dd = String(istDate.getDate()).padStart(2, '0');
+  const hh = String(istDate.getHours()).padStart(2, '0');
+  const min = String(istDate.getMinutes()).padStart(2, '0');
+  return {
+    dateStr: `${yyyy}-${mm}-${dd}`,
+    dayOfWeek: istDate.getDay(), // 0=Sun..6=Sat
+    timeStr: `${hh}:${min}`,
+  };
+}
+
+function isPromotionActiveNow(promo) {
+  if (!promo || !promo.enabled) return false;
+  const { dateStr, dayOfWeek, timeStr } = getIstParts();
+
+  if (promo.start_date && dateStr < promo.start_date) return false;
+  if (promo.end_date && dateStr > promo.end_date) return false;
+
+  const allowedDays = String(promo.days_of_week || '0,1,2,3,4,5,6')
+    .split(',')
+    .map((d) => Number(d.trim()))
+    .filter((n) => !Number.isNaN(n));
+  if (allowedDays.length > 0 && !allowedDays.includes(dayOfWeek)) return false;
+
+  const st = promo.start_time || '00:00';
+  const et = promo.end_time || '23:59';
+  if (st <= et) {
+    if (timeStr < st || timeStr > et) return false;
+  } else {
+    // Overnight window (e.g. 22:00 to 04:00)
+    if (timeStr < st && timeStr > et) return false;
+  }
+  return true;
+}
+
+function getActivePromotions() {
+  const all = db.prepare('SELECT * FROM promotions ORDER BY id DESC').all();
+  return all.filter(isPromotionActiveNow).map((p) => ({ ...p, enabled: Boolean(p.enabled), active_now: true }));
+}
+
+function getBestPromoForProduct(prod, activePromos) {
+  let best = null;
+  for (const promo of activePromos) {
+    const matches =
+      promo.target_type === 'ALL' ||
+      (promo.target_type === 'BEST_SELLERS' && Boolean(prod.is_best_seller)) ||
+      (promo.target_type === 'CATEGORY' && Number(promo.target_category_id) === Number(prod.category_id));
+    if (matches) {
+      if (!best || Number(promo.discount_percent) > Number(best.discount_percent)) {
+        best = promo;
+      }
+    }
+  }
+  return best;
+}
+
+function hydrateProduct(row, activePromos = []) {
+  if (!row) return null;
+  const basePrice = Number(row.price);
+  const bestPromo = getBestPromoForProduct(row, activePromos);
+  const promoPct = bestPromo ? Number(bestPromo.discount_percent || 0) : 0;
+  const effectivePrice =
+    promoPct > 0 ? Math.max(1, Math.round(basePrice * (1 - promoPct / 100))) : basePrice;
+
+  return {
+    ...row,
+    in_stock: Boolean(row.in_stock),
+    featured: Boolean(row.featured),
+    is_frozen: Boolean(row.is_frozen),
+    is_best_seller: Boolean(row.is_best_seller),
+    images: JSON.parse(row.images || '[]'),
+    videos: JSON.parse(row.videos || '[]'),
+    base_price: basePrice,
+    effective_price: effectivePrice,
+    active_promo: bestPromo
+      ? { id: bestPromo.id, title: bestPromo.title, badge_text: bestPromo.badge_text, discount_percent: promoPct }
+      : null,
+  };
+}
+
+function hydrateOrder(row) {
+  if (!row) return null;
+  return {
+    ...row,
+    wa_verified: Boolean(row.wa_verified),
+    items: JSON.parse(row.items || '[]'),
+    split_payments: JSON.parse(row.split_payments || '[]'),
+  };
+}
+
+function generateOrderNumber() {
+  return String(Math.floor(10000000 + Math.random() * 90000000));
+}
+
+function generateShortCode(len = 8) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  let out = '';
+  for (let i = 0; i < len; i++) {
+    out += chars[crypto.randomInt(0, chars.length)];
+  }
+  return out;
+}
+
+// --- PUBLIC STORE ROUTES ---
+
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true });
+});
+
+app.get('/api/store', (_req, res) => {
+  const settings = getPublicSettings();
+  const categories = db.prepare('SELECT * FROM categories ORDER BY sort_order ASC, id ASC').all();
+  const activePromotions = getActivePromotions();
+  const products = db
+    .prepare(`
+      SELECT p.*, c.name as category_name, c.slug as category_slug, c.emoji as category_emoji
+      FROM products p
+      LEFT JOIN categories c ON p.category_id = c.id
+      ORDER BY p.is_best_seller DESC, p.featured DESC, p.id DESC
+    `)
+    .all()
+    .map((r) => hydrateProduct(r, activePromotions));
+
+  res.json({ settings, categories, products, activePromotions });
+});
+
+app.get('/api/pincode/:pin', (req, res) => {
+  const pin = String(req.params.pin || '').replace(/\D/g, '');
+  if (pin.length !== 6) {
+    return res.status(400).json({ error: 'Enter a valid 6-digit Indian PIN code.' });
+  }
+  const first = pin[0];
+  const zoneMap = {
+    '1': { region: 'Delhi NCR / Haryana / Punjab / North India', days: '3–5 business days' },
+    '2': { region: 'Uttar Pradesh / Uttarakhand', days: '3–5 business days' },
+    '3': { region: 'Rajasthan / Gujarat', days: '2–4 business days' },
+    '4': { region: 'Mumbai / Maharashtra / Goa / MP', days: '1–3 business days' },
+    '5': { region: 'Bengaluru / Karnataka / Telangana / AP', days: '2–4 business days' },
+    '6': { region: 'Chennai / Tamil Nadu / Kerala', days: '2–4 business days' },
+    '7': { region: 'Kolkata / West Bengal / Odisha / East India', days: '3–5 business days' },
+    '8': { region: 'Bihar / Jharkhand', days: '4–6 business days' },
+    '9': { region: 'Army Postal / Special Zones', days: '5–7 business days' },
+  };
+  const info = zoneMap[first] || { region: 'India', days: '3–6 business days' };
+  res.json({ ok: true, pincode: pin, ...info });
+});
+
+app.get('/api/products', (req, res) => {
+  const q = String(req.query.q || '').trim().toLowerCase();
+  const categoryId = req.query.categoryId ? Number(req.query.categoryId) : null;
+
+  let sql = `
+    SELECT p.*, c.name as category_name, c.slug as category_slug, c.emoji as category_emoji
+    FROM products p
+    LEFT JOIN categories c ON p.category_id = c.id
+    WHERE 1=1
+  `;
+  const params = [];
+
+  if (categoryId) {
+    sql += ' AND p.category_id = ?';
+    params.push(categoryId);
+  }
+  if (q) {
+    sql += ' AND (LOWER(p.name) LIKE ? OR LOWER(p.description) LIKE ? OR LOWER(c.name) LIKE ?)';
+    params.push(`%${q}%`, `%${q}%`, `%${q}%`);
+  }
+  sql += ' ORDER BY p.featured DESC, p.id DESC';
+
+  const activePromotions = getActivePromotions();
+  const rows = db.prepare(sql).all(...params).map((r) => hydrateProduct(r, activePromotions));
+  res.json(rows);
+});
+
+app.get('/api/products/:id', (req, res) => {
+  const row = db
+    .prepare(`
+      SELECT p.*, c.name as category_name, c.slug as category_slug, c.emoji as category_emoji
+      FROM products p
+      LEFT JOIN categories c ON p.category_id = c.id
+      WHERE p.id = ?
+    `)
+    .get(Number(req.params.id));
+
+  if (!row) return res.status(404).json({ error: 'Product not found' });
+  res.json(hydrateProduct(row, getActivePromotions()));
+});
+
+// Create order
+app.post('/api/orders', (req, res) => {
+  const {
+    customer_name,
+    customer_phone,
+    address_line,
+    city = '',
+    state = '',
+    pincode = '',
+    instructions = '',
+    items = [],
+    payment_method = 'UPI_WHATSAPP',
+  } = req.body || {};
+
+  if (payment_method === 'COD') {
+    return res.status(400).json({ error: 'Cash on Delivery is unavailable for live aquatic plants. Please choose Online UPI / WhatsApp.' });
+  }
+  if (!customer_name?.trim() || !customer_phone?.trim() || !address_line?.trim()) {
+    return res.status(400).json({ error: 'Name, WhatsApp/mobile number, and delivery address are required.' });
+  }
+  if (!Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ error: 'Cart is empty.' });
+  }
+
+  const settings = getSettingsObj();
+  const deliveryFeeBase = Number(settings.delivery_charge || 190);
+  const freeAbove = Number(settings.free_delivery_above || 0);
+  const activePromotions = getActivePromotions();
+
+  // Re-verify prices & active timed/festival offers from DB
+  const verifiedItems = [];
+  let itemTotal = 0;
+
+  for (const item of items) {
+    const qty = Math.max(1, Number(item.qty || 1));
+    const prod = db.prepare('SELECT * FROM products WHERE id = ?').get(Number(item.productId));
+    if (!prod) continue;
+    if (prod.is_frozen) {
+      return res.status(400).json({ error: `"${prod.name}" is temporarily frozen / unavailable.` });
+    }
+    const hydrated = hydrateProduct(prod, activePromotions);
+    const unitPrice = Number(hydrated.effective_price);
+    verifiedItems.push({
+      productId: prod.id,
+      name: prod.name,
+      price: unitPrice,
+      mrp: prod.mrp ? Number(prod.mrp) : (unitPrice < Number(prod.price) ? Number(prod.price) : null),
+      qty,
+      image: hydrated.images[0] || '',
+    });
+    itemTotal += unitPrice * qty;
+  }
+
+  if (verifiedItems.length === 0) {
+    return res.status(400).json({ error: 'No valid products found in order.' });
+  }
+
+  const deliveryCharge = freeAbove > 0 && itemTotal >= freeAbove ? 0 : deliveryFeeBase;
+  const grandTotal = itemTotal + deliveryCharge;
+
+  let orderNumber = generateOrderNumber();
+  let shortCode = generateShortCode(8);
+  while (db.prepare('SELECT 1 FROM orders WHERE order_number = ? OR short_code = ?').get(orderNumber, shortCode)) {
+    orderNumber = generateOrderNumber();
+    shortCode = generateShortCode(8);
+  }
+
+  const waVerifiedInitial = String(settings.require_human_wa_before_qr || 'true') === 'true' ? 0 : 1;
+
+  db.prepare(`
+    INSERT INTO orders (
+      order_number, short_code, customer_name, customer_phone,
+      address_line, city, state, pincode, instructions,
+      items, item_total, delivery_charge, grand_total,
+      payment_method, payment_status, order_status, wa_verified, split_payments
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'UNPAID', 'PLACED', ?, '[]')
+  `).run(
+    orderNumber,
+    shortCode,
+    customer_name.trim(),
+    customer_phone.trim(),
+    address_line.trim(),
+    String(city).trim(),
+    String(state).trim(),
+    String(pincode).trim(),
+    String(instructions).trim(),
+    JSON.stringify(verifiedItems),
+    itemTotal,
+    deliveryCharge,
+    grandTotal,
+    payment_method,
+    waVerifiedInitial
+  );
+
+  const created = hydrateOrder(db.prepare('SELECT * FROM orders WHERE short_code = ?').get(shortCode));
+
+  if (String(settings.telegram_notify_orders || 'true') === 'true') {
+    const itemSummary = verifiedItems.map((i) => `• ${i.qty} × ${escapeHtml(i.name)} (₹${i.price * i.qty})`).join('\n');
+    const origin = req.headers.origin || `${req.protocol}://${req.get('host')}`;
+    const msg = [
+      `🪷 <b>New Order #${escapeHtml(created.order_number)}</b>`,
+      `<b>Total:</b> ₹${created.grand_total} (${escapeHtml(created.payment_method)})`,
+      `<b>Customer:</b> ${escapeHtml(created.customer_name)} (+91 ${escapeHtml(created.customer_phone)})`,
+      `<b>Address:</b> ${escapeHtml([created.address_line, created.city, created.state, created.pincode].filter(Boolean).join(', '))}`,
+      '',
+      `<b>Items:</b>`,
+      itemSummary,
+      '',
+      `🔗 Order Link: ${origin}/order-status/${created.short_code}`,
+    ].join('\n');
+    sendTelegramMessage(msg, settings).catch(() => {});
+  }
+
+  res.status(201).json(created);
+});
+
+// Lookup order by short_code or order_number
+app.get('/api/orders/:code', (req, res) => {
+  const code = String(req.params.code || '').trim();
+  const row = db
+    .prepare('SELECT * FROM orders WHERE short_code = ? OR order_number = ?')
+    .get(code, code);
+  if (!row) return res.status(404).json({ error: 'Order not found' });
+  res.json(hydrateOrder(row));
+});
+
+// Customer tracks orders by phone number
+app.get('/api/orders-by-phone/:phone', (req, res) => {
+  const digits = String(req.params.phone || '').replace(/\D/g, '');
+  if (digits.length < 8) {
+    return res.status(400).json({ error: 'Enter at least 8 digits of your mobile number.' });
+  }
+  const rows = db
+    .prepare('SELECT * FROM orders ORDER BY id DESC')
+    .all()
+    .filter((r) => String(r.customer_phone).replace(/\D/g, '').endsWith(digits.slice(-10)))
+    .map(hydrateOrder);
+  res.json(rows);
+});
+
+// Customer submits UTR / payment proof (supports both single payment and UPI Split Pay parts)
+app.post('/api/orders/:code/submit-utr', (req, res) => {
+  const code = String(req.params.code || '').trim();
+  const utr = String(req.body?.utr_number || '').trim();
+  const partIndex = req.body?.partIndex !== undefined ? Number(req.body.partIndex) : null;
+  const partAmount = req.body?.amount !== undefined ? Number(req.body.amount) : null;
+
+  if (!utr || utr.length < 4) {
+    return res.status(400).json({ error: 'Please enter a valid UPI transaction / UTR reference number.' });
+  }
+  const row = db.prepare('SELECT * FROM orders WHERE short_code = ? OR order_number = ?').get(code, code);
+  if (!row) return res.status(404).json({ error: 'Order not found' });
+
+  let splits = [];
+  try {
+    splits = JSON.parse(row.split_payments || '[]');
+  } catch {
+    splits = [];
+  }
+
+  let nextUtrDisplay = utr;
+  if (partIndex !== null && partAmount) {
+    const existingIdx = splits.findIndex((s) => Number(s.part) === partIndex);
+    const entry = {
+      part: partIndex,
+      amount: partAmount,
+      utr,
+      status: 'VERIFICATION_PENDING',
+      submitted_at: new Date().toISOString(),
+    };
+    if (existingIdx >= 0) {
+      splits[existingIdx] = entry;
+    } else {
+      splits.push(entry);
+    }
+    splits.sort((a, b) => Number(a.part) - Number(b.part));
+    nextUtrDisplay = splits.map((s) => `P${s.part}(₹${s.amount}):${s.utr}`).join(' | ');
+  }
+
+  db.prepare(`
+    UPDATE orders
+    SET utr_number = ?, payment_status = 'VERIFICATION_PENDING', split_payments = ?
+    WHERE id = ?
+  `).run(nextUtrDisplay, JSON.stringify(splits), row.id);
+
+  const updated = hydrateOrder(db.prepare('SELECT * FROM orders WHERE id = ?').get(row.id));
+
+  const settings = getSettingsObj();
+  if (String(settings.telegram_notify_utr || 'true') === 'true') {
+    const splitNote = partIndex !== null && partAmount ? ` (Split Part ${partIndex}: ₹${partAmount})` : '';
+    const msg = [
+      `💸 <b>UPI Payment UTR Submitted!${escapeHtml(splitNote)}</b>`,
+      `<b>Order:</b> #${escapeHtml(updated.order_number)} (Total ₹${updated.grand_total})`,
+      `<b>Customer:</b> ${escapeHtml(updated.customer_name)} (${escapeHtml(updated.customer_phone)})`,
+      `<b>UTR Ref:</b> <code>${escapeHtml(utr)}</code>`,
+      `⏰ Reminder: Verify bank receipt and pack plants!`,
+    ].join('\n');
+    sendTelegramMessage(msg, settings).catch(() => {});
+  }
+
+  res.json(updated);
+});
+
+// --- ADMIN ROUTES ---
+
+app.post('/api/admin/login', (req, res) => {
+  const pin = String(req.body?.pin || '');
+  const currentPin = getSettingsObj().admin_pin || 'lotus123';
+  if (pin !== currentPin) {
+    return res.status(401).json({ error: 'Incorrect Admin PIN' });
+  }
+  res.json({ ok: true });
+});
+
+app.post('/api/admin/upload', checkAdminAuth, upload.fields([{ name: 'file', maxCount: 1 }, { name: 'image', maxCount: 1 }]), (req, res) => {
+  const uploaded = req.files?.file?.[0] || req.files?.image?.[0];
+  if (!uploaded) {
+    return res.status(400).json({ error: 'No image or video file provided' });
+  }
+  const kind = String(uploaded.mimetype || '').startsWith('video/') ? 'video' : 'image';
+  res.json({ url: `/uploads/${uploaded.filename}`, kind });
+});
+
+app.post('/api/admin/categories', checkAdminAuth, (req, res) => {
+  const { name, emoji = '🌿', sort_order = 99 } = req.body || {};
+  if (!name?.trim()) return res.status(400).json({ error: 'Category name is required' });
+
+  let slug = slugify(name);
+  if (db.prepare('SELECT 1 FROM categories WHERE slug = ?').get(slug)) {
+    slug = `${slug}-${crypto.randomBytes(2).toString('hex')}`;
+  }
+
+  const info = db
+    .prepare('INSERT INTO categories (name, slug, emoji, sort_order) VALUES (?, ?, ?, ?)')
+    .run(name.trim(), slug, emoji || '🌿', Number(sort_order || 99));
+
+  const created = db.prepare('SELECT * FROM categories WHERE id = ?').get(Number(info.lastInsertRowid));
+  res.status(201).json(created);
+});
+
+app.put('/api/admin/categories/:id', checkAdminAuth, (req, res) => {
+  const id = Number(req.params.id);
+  const { name, emoji, sort_order } = req.body || {};
+  const existing = db.prepare('SELECT * FROM categories WHERE id = ?').get(id);
+  if (!existing) return res.status(404).json({ error: 'Category not found' });
+
+  db.prepare('UPDATE categories SET name = ?, emoji = ?, sort_order = ? WHERE id = ?').run(
+    name?.trim() || existing.name,
+    emoji ?? existing.emoji,
+    sort_order !== undefined ? Number(sort_order) : existing.sort_order,
+    id
+  );
+  res.json(db.prepare('SELECT * FROM categories WHERE id = ?').get(id));
+});
+
+app.delete('/api/admin/categories/:id', checkAdminAuth, (req, res) => {
+  const id = Number(req.params.id);
+  db.prepare('DELETE FROM categories WHERE id = ?').run(id);
+  res.json({ ok: true });
+});
+
+app.post('/api/admin/products', checkAdminAuth, (req, res) => {
+  const {
+    name,
+    category_id,
+    price,
+    mrp = null,
+    in_stock = true,
+    stock_qty = 25,
+    images = [],
+    videos = [],
+    description = '',
+    care_notes = '',
+    featured = false,
+    is_frozen = false,
+    is_best_seller = false,
+    offer_badge = '',
+  } = req.body || {};
+
+  if (!name?.trim() || price === undefined || Number(price) < 0) {
+    return res.status(400).json({ error: 'Product name and valid price are required.' });
+  }
+
+  const cleanImages = Array.isArray(images) ? images.filter(Boolean) : [];
+  const cleanVideos = Array.isArray(videos) ? videos.filter(Boolean) : [];
+
+  const info = db
+    .prepare(`
+      INSERT INTO products (
+        name, slug, category_id, price, mrp, in_stock, stock_qty,
+        images, videos, description, care_notes, featured, is_frozen, is_best_seller, offer_badge
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    .run(
+      name.trim(),
+      slugify(name),
+      category_id ? Number(category_id) : null,
+      Number(price),
+      mrp ? Number(mrp) : null,
+      in_stock ? 1 : 0,
+      Number(stock_qty || 0),
+      JSON.stringify(cleanImages),
+      JSON.stringify(cleanVideos),
+      String(description).trim(),
+      String(care_notes).trim(),
+      featured ? 1 : 0,
+      is_frozen ? 1 : 0,
+      is_best_seller ? 1 : 0,
+      String(offer_badge || '').trim()
+    );
+
+  const created = db
+    .prepare(`
+      SELECT p.*, c.name as category_name, c.slug as category_slug, c.emoji as category_emoji
+      FROM products p
+      LEFT JOIN categories c ON p.category_id = c.id
+      WHERE p.id = ?
+    `)
+    .get(Number(info.lastInsertRowid));
+
+  res.status(201).json(hydrateProduct(created, getActivePromotions()));
+});
+
+app.put('/api/admin/products/:id', checkAdminAuth, (req, res) => {
+  const id = Number(req.params.id);
+  const existing = db.prepare('SELECT * FROM products WHERE id = ?').get(id);
+  if (!existing) return res.status(404).json({ error: 'Product not found' });
+
+  const b = req.body || {};
+  const nextImages = Array.isArray(b.images) ? b.images.filter(Boolean) : JSON.parse(existing.images || '[]');
+  const nextVideos = Array.isArray(b.videos) ? b.videos.filter(Boolean) : JSON.parse(existing.videos || '[]');
+
+  db.prepare(`
+    UPDATE products
+    SET name = ?, slug = ?, category_id = ?, price = ?, mrp = ?, in_stock = ?,
+        stock_qty = ?, images = ?, videos = ?, description = ?, care_notes = ?,
+        featured = ?, is_frozen = ?, is_best_seller = ?, offer_badge = ?
+    WHERE id = ?
+  `).run(
+    b.name !== undefined ? String(b.name).trim() : existing.name,
+    b.name !== undefined ? slugify(b.name) : existing.slug,
+    b.category_id !== undefined ? (b.category_id ? Number(b.category_id) : null) : existing.category_id,
+    b.price !== undefined ? Number(b.price) : existing.price,
+    b.mrp !== undefined ? (b.mrp ? Number(b.mrp) : null) : existing.mrp,
+    b.in_stock !== undefined ? (b.in_stock ? 1 : 0) : existing.in_stock,
+    b.stock_qty !== undefined ? Number(b.stock_qty) : existing.stock_qty,
+    JSON.stringify(nextImages),
+    JSON.stringify(nextVideos),
+    b.description !== undefined ? String(b.description).trim() : existing.description,
+    b.care_notes !== undefined ? String(b.care_notes).trim() : existing.care_notes,
+    b.featured !== undefined ? (b.featured ? 1 : 0) : existing.featured,
+    b.is_frozen !== undefined ? (b.is_frozen ? 1 : 0) : existing.is_frozen,
+    b.is_best_seller !== undefined ? (b.is_best_seller ? 1 : 0) : existing.is_best_seller,
+    b.offer_badge !== undefined ? String(b.offer_badge).trim() : existing.offer_badge,
+    id
+  );
+
+  const updated = db
+    .prepare(`
+      SELECT p.*, c.name as category_name, c.slug as category_slug, c.emoji as category_emoji
+      FROM products p
+      LEFT JOIN categories c ON p.category_id = c.id
+      WHERE p.id = ?
+    `)
+    .get(id);
+  res.json(hydrateProduct(updated, getActivePromotions()));
+});
+
+app.delete('/api/admin/products/:id', checkAdminAuth, (req, res) => {
+  const id = Number(req.params.id);
+  db.prepare('DELETE FROM products WHERE id = ?').run(id);
+  res.json({ ok: true });
+});
+
+app.get('/api/admin/promotions', checkAdminAuth, (_req, res) => {
+  const rows = db.prepare('SELECT * FROM promotions ORDER BY id DESC').all();
+  res.json(
+    rows.map((p) => ({
+      ...p,
+      enabled: Boolean(p.enabled),
+      active_now: isPromotionActiveNow(p),
+    }))
+  );
+});
+
+app.post('/api/admin/promotions', checkAdminAuth, (req, res) => {
+  const {
+    title,
+    subtitle = '',
+    badge_text = 'OFFER',
+    discount_percent = 0,
+    target_type = 'ALL',
+    target_category_id = null,
+    start_date = '',
+    end_date = '',
+    days_of_week = '0,1,2,3,4,5,6',
+    start_time = '00:00',
+    end_time = '23:59',
+    enabled = true,
+  } = req.body || {};
+
+  if (!title?.trim()) return res.status(400).json({ error: 'Offer / Festival title is required' });
+
+  const info = db
+    .prepare(`
+      INSERT INTO promotions (
+        title, subtitle, badge_text, discount_percent, target_type, target_category_id,
+        start_date, end_date, days_of_week, start_time, end_time, enabled
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    .run(
+      title.trim(),
+      String(subtitle).trim(),
+      String(badge_text || 'OFFER').trim(),
+      Number(discount_percent || 0),
+      target_type,
+      target_category_id ? Number(target_category_id) : null,
+      String(start_date || '').trim(),
+      String(end_date || '').trim(),
+      String(days_of_week || '0,1,2,3,4,5,6').trim(),
+      String(start_time || '00:00').trim(),
+      String(end_time || '23:59').trim(),
+      enabled ? 1 : 0
+    );
+
+  const created = db.prepare('SELECT * FROM promotions WHERE id = ?').get(Number(info.lastInsertRowid));
+  res.status(201).json({ ...created, enabled: Boolean(created.enabled), active_now: isPromotionActiveNow(created) });
+});
+
+app.put('/api/admin/promotions/:id', checkAdminAuth, (req, res) => {
+  const id = Number(req.params.id);
+  const existing = db.prepare('SELECT * FROM promotions WHERE id = ?').get(id);
+  if (!existing) return res.status(404).json({ error: 'Promotion not found' });
+
+  const b = req.body || {};
+  db.prepare(`
+    UPDATE promotions
+    SET title = ?, subtitle = ?, badge_text = ?, discount_percent = ?, target_type = ?,
+        target_category_id = ?, start_date = ?, end_date = ?, days_of_week = ?,
+        start_time = ?, end_time = ?, enabled = ?
+    WHERE id = ?
+  `).run(
+    b.title !== undefined ? String(b.title).trim() : existing.title,
+    b.subtitle !== undefined ? String(b.subtitle).trim() : existing.subtitle,
+    b.badge_text !== undefined ? String(b.badge_text).trim() : existing.badge_text,
+    b.discount_percent !== undefined ? Number(b.discount_percent) : existing.discount_percent,
+    b.target_type !== undefined ? b.target_type : existing.target_type,
+    b.target_category_id !== undefined ? (b.target_category_id ? Number(b.target_category_id) : null) : existing.target_category_id,
+    b.start_date !== undefined ? String(b.start_date).trim() : existing.start_date,
+    b.end_date !== undefined ? String(b.end_date).trim() : existing.end_date,
+    b.days_of_week !== undefined ? String(b.days_of_week).trim() : existing.days_of_week,
+    b.start_time !== undefined ? String(b.start_time).trim() : existing.start_time,
+    b.end_time !== undefined ? String(b.end_time).trim() : existing.end_time,
+    b.enabled !== undefined ? (b.enabled ? 1 : 0) : existing.enabled,
+    id
+  );
+
+  const updated = db.prepare('SELECT * FROM promotions WHERE id = ?').get(id);
+  res.json({ ...updated, enabled: Boolean(updated.enabled), active_now: isPromotionActiveNow(updated) });
+});
+
+app.delete('/api/admin/promotions/:id', checkAdminAuth, (req, res) => {
+  const id = Number(req.params.id);
+  db.prepare('DELETE FROM promotions WHERE id = ?').run(id);
+  res.json({ ok: true });
+});
+
+app.get('/api/admin/orders', checkAdminAuth, (_req, res) => {
+  const rows = db.prepare('SELECT * FROM orders ORDER BY id DESC').all().map(hydrateOrder);
+  res.json(rows);
+});
+
+app.put('/api/admin/orders/:id', checkAdminAuth, (req, res) => {
+  const id = Number(req.params.id);
+  const existing = db.prepare('SELECT * FROM orders WHERE id = ?').get(id);
+  if (!existing) return res.status(404).json({ error: 'Order not found' });
+
+  const { order_status, payment_status, wa_verified, split_payments } = req.body || {};
+  db.prepare(
+    'UPDATE orders SET order_status = ?, payment_status = ?, wa_verified = ?, split_payments = ? WHERE id = ?'
+  ).run(
+    order_status || existing.order_status,
+    payment_status || existing.payment_status,
+    wa_verified !== undefined ? (wa_verified ? 1 : 0) : existing.wa_verified,
+    split_payments !== undefined ? JSON.stringify(split_payments) : existing.split_payments,
+    id
+  );
+  const updated = db.prepare('SELECT * FROM orders WHERE id = ?').get(id);
+  res.json(hydrateOrder(updated));
+});
+
+app.get('/api/admin/otps', checkAdminAuth, (_req, res) => {
+  const rows = db
+    .prepare('SELECT id, phone, code, expires_at, verified, created_at FROM otp_codes ORDER BY id DESC LIMIT 30')
+    .all();
+  res.json(rows);
+});
+
+app.post('/api/otp/send', async (req, res) => {
+  const rawPhone = req.body?.phone;
+  const phone = normalizeOtpPhone(rawPhone);
+  if (!phone) {
+    return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
+  }
+
+  const recentCount = db
+    .prepare('SELECT COUNT(*) as cnt FROM otp_codes WHERE phone = ? AND expires_at > ?')
+    .get(phone, Date.now() - 10 * 60 * 1000).cnt;
+  if (recentCount >= 8) {
+    return res.status(429).json({ error: 'Too many OTP requests. Please wait a few minutes.' });
+  }
+
+  const code = String(crypto.randomInt(100000, 1000000));
+  const expiresAt = Date.now() + 5 * 60 * 1000;
+
+  db.prepare('INSERT INTO otp_codes (phone, code, expires_at) VALUES (?, ?, ?)').run(phone, code, expiresAt);
+
+  const settings = getSettingsObj();
+  const provider = settings.otp_provider || 'free_screen';
+  const storeName = settings.store_name || 'THE LOTUS AQUASCAPERS AQUARIUM';
+
+  if (String(settings.telegram_notify_otp || 'true') === 'true') {
+    const otpAlert = `🔐 <b>OTP Request</b>\n<b>Phone:</b> +91 ${escapeHtml(phone)}\n<b>Code:</b> <code>${code}</code>\n<b>Mode:</b> ${escapeHtml(provider)}`;
+    sendTelegramMessage(otpAlert, settings).catch(() => {});
+  }
+
+  try {
+    if (provider === 'fast2sms' && settings.fast2sms_api_key) {
+      const fRes = await fetch('https://www.fast2sms.com/dev/bulkV2', {
+        method: 'POST',
+        headers: {
+          authorization: settings.fast2sms_api_key,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          route: 'otp',
+          variables_values: code,
+          numbers: phone,
+        }),
+      });
+      const fData = await fRes.json();
+      if (!fRes.ok || fData.return === false) {
+        return res.status(502).json({ error: fData.message || 'Fast2SMS delivery failed' });
+      }
+      return res.json({
+        ok: true,
+        provider: 'fast2sms',
+        message: `OTP sent via SMS to +91 ${phone}`,
+      });
+    }
+
+    if (provider === 'webhook' && settings.otp_webhook_url) {
+      const wRes = await fetch(settings.otp_webhook_url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: `91${phone}`,
+          code,
+          storeName,
+          message: `Your ${storeName} verification OTP is ${code}. Valid for 5 minutes.`,
+        }),
+      });
+      if (!wRes.ok) {
+        return res.status(502).json({ error: 'OTP webhook failed to deliver' });
+      }
+      return res.json({
+        ok: true,
+        provider: 'webhook',
+        message: `OTP dispatched to ${phone}`,
+      });
+    }
+
+    if (provider === 'whatsapp_assist') {
+      return res.json({
+        ok: true,
+        provider: 'whatsapp_assist',
+        message: `OTP generated for ${phone}. Tap below to request it on WhatsApp (free) or ask the store owner.`,
+      });
+    }
+
+    // Default: free_screen (₹0 cost built-in verification)
+    return res.json({
+      ok: true,
+      provider: 'free_screen',
+      demoCode: code,
+      message: `Free instant OTP generated for ${phone}`,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to dispatch OTP: ' + err.message });
+  }
+});
+
+app.post('/api/otp/verify', (req, res) => {
+  const phone = normalizeOtpPhone(req.body?.phone);
+  const code = String(req.body?.code || '').trim();
+  if (!phone || !code) {
+    return res.status(400).json({ error: 'Mobile number and 6-digit OTP are required.' });
+  }
+
+  const row = db
+    .prepare('SELECT * FROM otp_codes WHERE phone = ? AND verified = 0 ORDER BY id DESC LIMIT 1')
+    .get(phone);
+
+  if (!row) {
+    return res.status(400).json({ error: 'No active OTP found. Please request a new OTP.' });
+  }
+  if (Date.now() > Number(row.expires_at)) {
+    return res.status(400).json({ error: 'OTP expired. Please click Resend OTP.' });
+  }
+  if (Number(row.attempts) >= 5) {
+    return res.status(429).json({ error: 'Too many wrong attempts. Request a new OTP.' });
+  }
+
+  if (row.code !== code) {
+    db.prepare('UPDATE otp_codes SET attempts = attempts + 1 WHERE id = ?').run(row.id);
+    return res.status(400).json({ error: 'Incorrect OTP. Please try again.' });
+  }
+
+  db.prepare('UPDATE otp_codes SET verified = 1 WHERE id = ?').run(row.id);
+  res.json({ ok: true, phone });
+});
+
+app.post('/api/admin/telegram/test', checkAdminAuth, async (_req, res) => {
+  const settings = getSettingsObj();
+  if (!settings.telegram_bot_token || !settings.telegram_chat_id) {
+    return res.status(400).json({ error: 'Please enter both Telegram Bot Token and Chat ID first, then save settings.' });
+  }
+  const result = await sendTelegramMessage(
+    `🪷 <b>Test Reminder Connected!</b>\nYour store <b>${escapeHtml(
+      settings.store_name || 'Lotus Aquascapers'
+    )}</b> will now send instant free order, UTR payment, and packing reminders here.`,
+    settings
+  );
+  if (!result.ok) {
+    return res.status(400).json({ error: result.error || 'Telegram send failed' });
+  }
+  res.json({ ok: true });
+});
+
+app.post('/api/admin/telegram/remind', checkAdminAuth, async (req, res) => {
+  const settings = getSettingsObj();
+  if (!settings.telegram_bot_token || !settings.telegram_chat_id) {
+    return res.status(400).json({ error: 'Configure Telegram Bot Token & Chat ID in Settings first.' });
+  }
+
+  const { orderId, note = '' } = req.body || {};
+  let msg = '';
+
+  if (orderId) {
+    const row = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(orderId));
+    if (!row) return res.status(404).json({ error: 'Order not found' });
+    const ord = hydrateOrder(row);
+    const itemsText = (ord.items || []).map((i) => `• ${i.qty}× ${escapeHtml(i.name)}`).join('\n');
+    msg = [
+      `⏰ <b>Order Packing / Follow-up Reminder</b>`,
+      `<b>Order #${escapeHtml(ord.order_number)}</b> • ₹${ord.grand_total}`,
+      `<b>Status:</b> ${escapeHtml(ord.order_status)} | <b>Payment:</b> ${escapeHtml(ord.payment_status)}`,
+      `<b>Customer:</b> ${escapeHtml(ord.customer_name)} (${escapeHtml(ord.customer_phone)})`,
+      itemsText,
+      note ? `\n📝 <b>Note:</b> ${escapeHtml(note)}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  } else {
+    const pending = db
+      .prepare("SELECT * FROM orders WHERE order_status IN ('PLACED', 'PROCESSING') ORDER BY id DESC")
+      .all()
+      .map(hydrateOrder);
+    if (pending.length === 0) {
+      msg = `✅ <b>Daily Store Summary:</b> No pending orders waiting to pack right now!`;
+    } else {
+      const lines = pending
+        .slice(0, 15)
+        .map(
+          (o) =>
+            `• <b>#${escapeHtml(o.order_number)}</b> — ${escapeHtml(o.customer_name)} (₹${o.grand_total}, ${escapeHtml(
+              o.payment_status
+            )})`
+        )
+        .join('\n');
+      msg = `📋 <b>Pending Orders Reminder (${pending.length})</b>\n${lines}${
+        note ? `\n\n📝 ${escapeHtml(note)}` : ''
+      }`;
+    }
+  }
+
+  const result = await sendTelegramMessage(msg, settings);
+  if (!result.ok) {
+    return res.status(400).json({ error: result.error || 'Failed to send Telegram reminder' });
+  }
+  res.json({ ok: true });
+});
+
+app.get('/api/admin/settings', checkAdminAuth, (_req, res) => {
+  res.json(getSettingsObj());
+});
+
+app.put('/api/admin/settings', checkAdminAuth, (req, res) => {
+  const updates = req.body || {};
+  const upsert = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+  for (const [k, v] of Object.entries(updates)) {
+    if (v !== undefined && v !== null) {
+      upsert.run(k, String(v));
+    }
+  }
+  res.json(getSettingsObj());
+});
+
+// Serve built frontend in production
+const distDir = path.join(rootDir, 'dist');
+if (fs.existsSync(distDir)) {
+  app.use(express.static(distDir));
+  app.get('*', (_req, res) => {
+    res.sendFile(path.join(distDir, 'index.html'));
+  });
+}
+
+app.listen(PORT, () => {
+  console.log(`Lotus Aquascapers server running on http://localhost:${PORT}`);
+});

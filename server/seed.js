@@ -1,0 +1,393 @@
+import { db } from './db.js';
+
+function slugify(str) {
+  return String(str)
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export function ensureSeedData() {
+  const defaultSettings = {
+    store_name: 'MOONSTAR AQUA',
+    store_tagline:
+      'Live aquarium plants, bowl lotus, pond lilies & aquascaping essentials — grown fresh & shipped PAN India with Live-Arrival Guarantee!',
+    whatsapp_number: '919619001470',
+    phone_number: '9619001470',
+    email: 'hello@moonstaraqua.in',
+    address: 'Moonstar Aqua Nursery, Mumbai, Maharashtra 400001',
+    about_us:
+      'Moonstar Aqua specializes in healthy, nursery-grown aquatic plants, blooming bowl lotus, shrimp habitats, botanicals, and plant nutrition. Every live plant is moisture-locked and insulated for safe PAN India delivery.',
+    upi_id: 'moonstaraqua@upi',
+    upi_name: 'Moonstar Aqua',
+    delivery_charge: '190',
+    free_delivery_above: '999',
+    cod_enabled: 'false',
+    admin_pin: 'lotus123',
+    hero_image: '/media/aquascape-poster.jpg',
+    otp_required_checkout: 'true',
+    otp_provider: 'free_screen',
+    fast2sms_api_key: '',
+    otp_webhook_url: '',
+    telegram_bot_token: '',
+    telegram_chat_id: '',
+    telegram_notify_orders: 'true',
+    telegram_notify_utr: 'true',
+    telegram_notify_otp: 'true',
+    require_human_wa_before_qr: 'true',
+    upi_split_threshold: '2000',
+    upi_split_part_max: '1999',
+  };
+
+  const insertSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
+  for (const [k, v] of Object.entries(defaultSettings)) {
+    insertSetting.run(k, v);
+  }
+
+  // Upgrade earlier demo defaults to MOONSTAR AQUA, 919619001470, and Prepaid-Only (no COD)
+  db.prepare("UPDATE settings SET value = 'MOONSTAR AQUA' WHERE key = 'store_name' AND value = 'THE LOTUS AQUASCAPERS AQUARIUM'").run();
+  db.prepare("UPDATE settings SET value = '919619001470' WHERE key = 'whatsapp_number' AND value = '918921536048'").run();
+  db.prepare("UPDATE settings SET value = '9619001470' WHERE key = 'phone_number' AND value = '8921536048'").run();
+  db.prepare("UPDATE settings SET value = 'moonstaraqua@upi' WHERE key = 'upi_id' AND value = 'lotusaquascapers@upi'").run();
+  db.prepare("UPDATE settings SET value = 'Moonstar Aqua' WHERE key = 'upi_name' AND value = 'The Lotus Aquascapers Aquarium'").run();
+  db.prepare("UPDATE settings SET value = 'false' WHERE key = 'cod_enabled'").run();
+
+  const catCount = db.prepare('SELECT COUNT(*) as cnt FROM categories').get().cnt;
+  if (catCount === 0) {
+    const categories = [
+      { name: 'Bowl Lotus', emoji: '🪷', sort: 1 },
+      { name: 'Outdoor Water Plants', emoji: '🌿', sort: 2 },
+      { name: '10 Aquarium Plants (Combo Offer)', emoji: '🎁', sort: 3 },
+      { name: 'Floating Plants', emoji: '🍃', sort: 4 },
+      { name: 'Stem Plants', emoji: '🌱', sort: 5 },
+      { name: 'Rooted Stem Plants', emoji: '🪴', sort: 6 },
+      { name: 'Potted Aquarium Plants', emoji: '🏺', sort: 7 },
+      { name: 'Amazon Sword', emoji: '⚔️', sort: 8 },
+      { name: 'Shrimp Dome & Caves', emoji: '🦐', sort: 9 },
+      { name: 'Almond Leaves', emoji: '🍂', sort: 10 },
+      { name: 'Plant Growth Liquid Fertilizer', emoji: '💧', sort: 11 },
+      { name: 'Fish Food', emoji: '🐟', sort: 12 },
+    ];
+
+    const insertCat = db.prepare('INSERT INTO categories (name, slug, emoji, sort_order) VALUES (?, ?, ?, ?)');
+    const catMap = {};
+    for (const c of categories) {
+      const info = insertCat.run(c.name, slugify(c.name), c.emoji, c.sort);
+      catMap[c.name] = Number(info.lastInsertRowid);
+    }
+
+    const products = [
+      {
+        name: 'Water Primrose',
+        category: 'Outdoor Water Plants',
+        price: 50,
+        mrp: 99,
+        in_stock: 1,
+        stock_qty: 40,
+        description: 'Fast-growing pond & tub plant with cheerful bright yellow blossoms and lush green foliage.',
+        care_notes: 'Full to partial sunlight • Pond, tub, or bog setup • Hardy tropical grower',
+        featured: 1,
+      },
+      {
+        name: 'Water Snowflakes White',
+        category: 'Outdoor Water Plants',
+        price: 50,
+        mrp: 100,
+        in_stock: 1,
+        stock_qty: 35,
+        description: 'Delicate fringed white star-shaped flowers floating gently above heart-shaped lily pads.',
+        care_notes: 'Bright sunlight • Ideal for patio lotus bowls & garden ponds • Blooms continuously',
+        featured: 1,
+      },
+      {
+        name: 'Water Snowflake (Nymphoides hydrophylla)',
+        category: 'Outdoor Water Plants',
+        price: 50,
+        mrp: 110,
+        in_stock: 1,
+        stock_qty: 30,
+        description: 'Authentic Nymphoides hydrophylla floating-leaf aquatic plant. Easy to grow in lotus bowls and outdoor ponds.',
+        care_notes: 'Moderate to high light • Clay/garden soil base • Safe for guppies & ricefish',
+        featured: 1,
+      },
+      {
+        name: 'Pink Miniature Bowl Lotus Tuber (Pre-Sprouted)',
+        category: 'Bowl Lotus',
+        price: 299,
+        mrp: 599,
+        in_stock: 1,
+        stock_qty: 18,
+        description: 'Compact double-petal pink bowl lotus tuber ready for 12–16 inch balcony tubs. Includes planting guide.',
+        care_notes: '5–6 hours direct sunlight • Heavy clay soil • No drainage holes needed',
+        featured: 1,
+      },
+      {
+        name: '10 Aquarium Plants Combo Offer (Beginner Pack)',
+        category: '10 Aquarium Plants (Combo Offer)',
+        price: 599,
+        mrp: 999,
+        in_stock: 1,
+        stock_qty: 22,
+        description: '10 distinct lush aquarium plant varieties (foreground, midground & background stems) — no CO2 required!',
+        care_notes: 'Low to medium light • Great for newly cycled planted tanks • Shrimp safe',
+        featured: 1,
+      },
+      {
+        name: 'Amazon Sword (Echinodorus Bleheri) — Potted',
+        category: 'Amazon Sword',
+        price: 149,
+        mrp: 249,
+        in_stock: 1,
+        stock_qty: 25,
+        description: 'Classic centerpiece rosette plant with broad emerald leaves. Grown submerged in nutrient-rich substrate.',
+        care_notes: 'Low-medium light • Root tabs recommended • Ideal midground/background centerpiece',
+        featured: 1,
+      },
+      {
+        name: 'Red Root Floater (Phyllanthus fluitans) Portion',
+        category: 'Floating Plants',
+        price: 99,
+        mrp: 179,
+        in_stock: 1,
+        stock_qty: 28,
+        description: 'Vibrant floating plant that develops crimson undersides and tiny white flowers under bright aquarium lighting.',
+        care_notes: 'Low surface flow • Absorbs excess nitrates naturally • Betta & shrimp favorite',
+        featured: 0,
+      },
+      {
+        name: 'Rotala Rotundifolia Blood Red (10 Stems)',
+        category: 'Stem Plants',
+        price: 120,
+        mrp: 200,
+        in_stock: 1,
+        stock_qty: 32,
+        description: 'Dense bushy stem plant shifting from olive-green to deep ruby pink under strong LED lighting.',
+        care_notes: 'Medium-high light • Trim regularly to encourage bushy side shoots',
+        featured: 0,
+      },
+      {
+        name: 'Cryptocoryne Wendtii Brown (Rooted Plant)',
+        category: 'Rooted Stem Plants',
+        price: 110,
+        mrp: 180,
+        in_stock: 1,
+        stock_qty: 20,
+        description: 'Hardy rippled bronze-green rooted plant perfect for low-tech aquascapes and driftwood crevices.',
+        care_notes: 'Low light tolerant • Minimal maintenance • Shrimp safe',
+        featured: 0,
+      },
+      {
+        name: 'Anubias Nana Petite in Terracotta Pot',
+        category: 'Potted Aquarium Plants',
+        price: 240,
+        mrp: 350,
+        in_stock: 1,
+        stock_qty: 15,
+        description: 'Slow-growing miniature epiphyte pre-rooted in an aquarium-safe mini pot. Virtually indestructible.',
+        care_notes: 'Low light • Keep rhizome above substrate • Ideal for nano tanks',
+        featured: 0,
+      },
+      {
+        name: 'Natural Clay Shrimp Hiding Dome',
+        category: 'Shrimp Dome & Caves',
+        price: 140,
+        mrp: 220,
+        in_stock: 1,
+        stock_qty: 30,
+        description: 'Handcrafted fired terracotta shelter for dwarf shrimp, kuhli loaches, and bottom dwellers.',
+        care_notes: '100% inert clay • Can be wrapped with Java Moss • Smooth rounded entries',
+        featured: 0,
+      },
+      {
+        name: 'Indian Almond Leaves (Catappa) — 10 Large Leaves',
+        category: 'Almond Leaves',
+        price: 90,
+        mrp: 150,
+        in_stock: 1,
+        stock_qty: 50,
+        description: 'Sun-dried Kerala Catappa leaves releasing beneficial natural tannins for bettas, discus, and shrimp.',
+        care_notes: 'Rinse before use • Use 1 leaf per 25–40 liters • Reduces stress & mimics blackwater',
+        featured: 0,
+      },
+      {
+        name: 'Lotus Macro & Micro Plant Growth Liquid (250ml)',
+        category: 'Plant Growth Liquid Fertilizer',
+        price: 220,
+        mrp: 349,
+        in_stock: 1,
+        stock_qty: 40,
+        description: 'All-in-one aquatic plant fertilizer balanced with potassium, chelated iron, and trace minerals. Safe for shrimp.',
+        care_notes: 'Dose 2ml per 40L twice weekly • Copper-safe formula for invertebrates',
+        featured: 0,
+      },
+      {
+        name: 'Spirulina & Insect Protein Micro Pellets (50g)',
+        category: 'Fish Food',
+        price: 130,
+        mrp: 199,
+        in_stock: 0,
+        stock_qty: 0,
+        description: 'Slow-sinking micro granules enhancing natural coloration in tetras, rasboras, guppies, and dwarf shrimp.',
+        care_notes: 'Feed twice daily • Does not cloud tank water',
+        featured: 0,
+      },
+    ];
+
+    const insertProd = db.prepare(`
+      INSERT INTO products (name, slug, category_id, price, mrp, in_stock, stock_qty, images, videos, description, care_notes, featured)
+      VALUES (?, ?, ?, ?, ?, ?, ?, '[]', '[]', ?, ?, ?)
+    `);
+
+    for (const p of products) {
+      insertProd.run(
+        p.name,
+        slugify(p.name),
+        catMap[p.category] || null,
+        p.price,
+        p.mrp,
+        p.in_stock,
+        p.stock_qty,
+        p.description,
+        p.care_notes,
+        p.featured
+      );
+    }
+  }
+
+  // Strip any previously seeded stock product images (/media/products/ or /images/) while preserving user-uploaded /uploads/ media
+  const existingProds = db.prepare('SELECT id, images FROM products').all();
+  const clearProdImgs = db.prepare('UPDATE products SET images = ? WHERE id = ?');
+  for (const row of existingProds) {
+    try {
+      const imgs = JSON.parse(row.images || '[]');
+      const filtered = imgs.filter((u) => !String(u).startsWith('/media/products/') && !String(u).startsWith('/images/'));
+      if (filtered.length !== imgs.length) {
+        clearProdImgs.run(JSON.stringify(filtered), row.id);
+      }
+    } catch {
+      // ignore malformed JSON
+    }
+  }
+
+  // Clean stock product images inside existing orders' item snapshots too
+  const existingOrders = db.prepare('SELECT id, items FROM orders').all();
+  const updateOrdItems = db.prepare('UPDATE orders SET items = ? WHERE id = ?');
+  for (const ord of existingOrders) {
+    try {
+      const items = JSON.parse(ord.items || '[]');
+      let changed = false;
+      const next = items.map((it) => {
+        if (it.image && (String(it.image).startsWith('/media/products/') || String(it.image).startsWith('/images/'))) {
+          changed = true;
+          return { ...it, image: '' };
+        }
+        return it;
+      });
+      if (changed) updateOrdItems.run(JSON.stringify(next), ord.id);
+    } catch {
+      // ignore
+    }
+  }
+
+  // Mark initial Best Sellers if none are set yet
+  const bsCount = db.prepare('SELECT COUNT(*) as cnt FROM products WHERE is_best_seller = 1').get().cnt;
+  if (bsCount === 0) {
+    db.prepare(`
+      UPDATE products SET is_best_seller = 1
+      WHERE name IN (
+        'Water Primrose',
+        'Pink Miniature Bowl Lotus Tuber (Pre-Sprouted)',
+        '10 Aquarium Plants Combo Offer (Beginner Pack)',
+        'Amazon Sword (Echinodorus Bleheri) — Potted'
+      )
+    `).run();
+  }
+
+  // Seed default scheduled promotions (Best Seller Push & Festival Offer template)
+  const promoCount = db.prepare('SELECT COUNT(*) as cnt FROM promotions').get().cnt;
+  if (promoCount === 0) {
+    db.prepare(`
+      INSERT INTO promotions (
+        title, subtitle, badge_text, discount_percent, target_type,
+        start_date, end_date, days_of_week, start_time, end_time, enabled
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      'Best Sellers Tank Boost Offer',
+      'Extra savings on our top-selling live aquatic plants & lotus combos!',
+      'BEST SELLER DEAL',
+      10,
+      'BEST_SELLERS',
+      '',
+      '',
+      '0,1,2,3,4,5,6',
+      '00:00',
+      '23:59',
+      1
+    );
+
+    db.prepare(`
+      INSERT INTO promotions (
+        title, subtitle, badge_text, discount_percent, target_type,
+        start_date, end_date, days_of_week, start_time, end_time, enabled
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      'Diwali & Festive Aquascape Sale 🪔',
+      'Festival special discount across all aquarium plants & bowls',
+      'FESTIVAL OFFER',
+      15,
+      'ALL',
+      '',
+      '',
+      '0,5,6',
+      '18:00',
+      '23:00',
+      0
+    );
+  }
+
+  // Ensure seeded sample order #14371973 exists and is marked wa_verified=1 so the demo link shows QR directly
+  const orderCount = db.prepare('SELECT COUNT(*) as cnt FROM orders').get().cnt;
+  if (orderCount === 0) {
+    const sampleItems = [
+      { productId: 1, name: 'Water Primrose', price: 50, mrp: 99, qty: 1, image: '' },
+      { productId: 2, name: 'Water Snowflakes White', price: 50, mrp: 100, qty: 1, image: '' },
+      {
+        productId: 3,
+        name: 'Water Snowflake (Nymphoides hydrophylla)',
+        price: 50,
+        mrp: 110,
+        qty: 1,
+        image: '',
+      },
+    ];
+    db.prepare(`
+      INSERT INTO orders (
+        order_number, short_code, customer_name, customer_phone,
+        address_line, city, state, pincode, instructions,
+        items, item_total, delivery_charge, grand_total,
+        payment_method, payment_status, order_status, utr_number, wa_verified, split_payments
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, '[]')
+    `).run(
+      '14371973',
+      'tcupUItf',
+      'Arjun Nair',
+      '9876543210',
+      '14/22 Lotus Garden Lane, Edappally',
+      'Kochi',
+      'Kerala',
+      '682024',
+      'Pack with wet tissue wrap for transit',
+      JSON.stringify(sampleItems),
+      150,
+      190,
+      340,
+      'UPI_WHATSAPP',
+      'UNPAID',
+      'PROCESSING',
+      ''
+    );
+  } else {
+    db.prepare("UPDATE orders SET wa_verified = 1 WHERE short_code = 'tcupUItf'").run();
+  }
+}

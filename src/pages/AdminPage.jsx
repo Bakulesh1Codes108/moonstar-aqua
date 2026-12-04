@@ -1,0 +1,1802 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  Upload,
+  Package,
+  FolderTree,
+  ClipboardList,
+  Settings,
+  LogOut,
+  Lock,
+  MessageCircle,
+  ExternalLink,
+  Check,
+  X,
+  ShieldCheck,
+  RefreshCw,
+  Bell,
+  Send,
+  FileText,
+  Unlock,
+  QrCode,
+  Snowflake,
+  Star,
+  Sparkles,
+} from 'lucide-react';
+import { useStore } from '../context/StoreContext';
+import ProductMedia from '../components/ProductMedia';
+import {
+  buildFullCatalogWhatsAppText,
+  buildWhatsAppLink,
+  buildWhatsAppReceiptText,
+  discountPercent,
+  formatINR,
+} from '../utils/whatsapp';
+
+const ADMIN_PIN_KEY = 'lotus_admin_pin_session';
+
+const EMPTY_FORM = {
+  name: '',
+  category_id: '',
+  price: '',
+  mrp: '',
+  in_stock: true,
+  stock_qty: 25,
+  images: [],
+  videos: [],
+  description: '',
+  care_notes: '',
+  featured: false,
+  is_frozen: false,
+  is_best_seller: false,
+  offer_badge: '',
+};
+
+const EMPTY_PROMO = {
+  title: '',
+  subtitle: '',
+  badge_text: 'FESTIVAL OFFER',
+  discount_percent: 10,
+  target_type: 'ALL',
+  target_category_id: '',
+  start_date: '',
+  end_date: '',
+  days_of_week: '0,1,2,3,4,5,6',
+  start_time: '00:00',
+  end_time: '23:59',
+  enabled: true,
+};
+
+const WEEK_DAYS = [
+  { id: '0', label: 'Sun' },
+  { id: '1', label: 'Mon' },
+  { id: '2', label: 'Tue' },
+  { id: '3', label: 'Wed' },
+  { id: '4', label: 'Thu' },
+  { id: '5', label: 'Fri' },
+  { id: '6', label: 'Sat' },
+];
+
+export default function AdminPage() {
+  const { categories, products, settings, refreshStore, showToast } = useStore();
+  const [pin, setPin] = useState(() => sessionStorage.getItem(ADMIN_PIN_KEY) || '');
+  const [authed, setAuthed] = useState(false);
+  const [pinInput, setPinInput] = useState('lotus123');
+  const [tab, setTab] = useState('products');
+
+  // Product modal state
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [imageUrlInput, setImageUrlInput] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [prodFilter, setProdFilter] = useState('');
+
+  // Inline new category
+  const [newCatName, setNewCatName] = useState('');
+  const [newCatEmoji, setNewCatEmoji] = useState('🌿');
+
+  // Orders, OTPs, Promotions & Settings
+  const [orders, setOrders] = useState([]);
+  const [otps, setOtps] = useState([]);
+  const [promotions, setPromotions] = useState([]);
+  const [promoForm, setPromoForm] = useState(EMPTY_PROMO);
+  const [adminSettings, setAdminSettings] = useState({});
+
+  const verifyPin = async (candidate) => {
+    const res = await fetch('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin: candidate }),
+    });
+    if (res.ok) {
+      sessionStorage.setItem(ADMIN_PIN_KEY, candidate);
+      setPin(candidate);
+      setAuthed(true);
+      return true;
+    }
+    return false;
+  };
+
+  useEffect(() => {
+    if (pin) {
+      verifyPin(pin).then((ok) => {
+        if (!ok) {
+          sessionStorage.removeItem(ADMIN_PIN_KEY);
+          setPin('');
+        }
+      });
+    }
+  }, []);
+
+  const loadAdminData = async (activePin) => {
+    const headers = { 'x-admin-pin': activePin };
+    const [ordRes, setRes, otpRes, promoRes] = await Promise.all([
+      fetch('/api/admin/orders', { headers }),
+      fetch('/api/admin/settings', { headers }),
+      fetch('/api/admin/otps', { headers }),
+      fetch('/api/admin/promotions', { headers }),
+    ]);
+    if (ordRes.ok) setOrders(await ordRes.json());
+    if (setRes.ok) setAdminSettings(await setRes.json());
+    if (otpRes.ok) setOtps(await otpRes.json());
+    if (promoRes.ok) setPromotions(await promoRes.json());
+  };
+
+  useEffect(() => {
+    if (authed && pin) {
+      loadAdminData(pin);
+    }
+  }, [authed, pin]);
+
+  useEffect(() => {
+    if (!formOpen) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setFormOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [formOpen]);
+
+  const handleLoginSubmit = async (e) => {
+    e.preventDefault();
+    const ok = await verifyPin(pinInput);
+    if (!ok) {
+      showToast('Incorrect Admin PIN', 'error');
+    } else {
+      showToast('Welcome to MOONSTAR AQUA Admin');
+    }
+  };
+
+  const handleLogout = () => {
+    sessionStorage.removeItem(ADMIN_PIN_KEY);
+    setPin('');
+    setAuthed(false);
+  };
+
+  const openAddProduct = () => {
+    setEditingId(null);
+    setForm({
+      ...EMPTY_FORM,
+      category_id: categories[0]?.id ? String(categories[0].id) : '',
+    });
+    setFormOpen(true);
+  };
+
+  const openEditProduct = (p) => {
+    setEditingId(p.id);
+    setForm({
+      name: p.name,
+      category_id: p.category_id ? String(p.category_id) : '',
+      price: String(p.price),
+      mrp: p.mrp ? String(p.mrp) : '',
+      in_stock: Boolean(p.in_stock),
+      stock_qty: p.stock_qty ?? 25,
+      images: p.images || [],
+      videos: p.videos || [],
+      description: p.description || '',
+      care_notes: p.care_notes || '',
+      featured: Boolean(p.featured),
+      is_frozen: Boolean(p.is_frozen),
+      is_best_seller: Boolean(p.is_best_seller),
+      offer_badge: p.offer_badge || '',
+    });
+    setFormOpen(true);
+  };
+
+  const handleFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/admin/upload', {
+        method: 'POST',
+        headers: { 'x-admin-pin': pin },
+        body: fd,
+      });
+      const data = await res.json();
+      if (res.ok && data.url) {
+        if (data.kind === 'video') {
+          setForm((prev) => ({ ...prev, videos: [...(prev.videos || []), data.url] }));
+          showToast('Product video uploaded!');
+        } else {
+          setForm((prev) => ({ ...prev, images: [...prev.images, data.url] }));
+          showToast('Product photo uploaded!');
+        }
+      } else {
+        showToast(data.error || 'Upload failed', 'error');
+      }
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleAddImageUrl = () => {
+    const url = imageUrlInput.trim();
+    if (!url) return;
+    if (/\.(mp4|webm|mov)(\?|$)/i.test(url)) {
+      setForm((prev) => ({ ...prev, videos: [...(prev.videos || []), url] }));
+    } else {
+      setForm((prev) => ({ ...prev, images: [...prev.images, url] }));
+    }
+    setImageUrlInput('');
+  };
+
+  const handleSaveProduct = async (e) => {
+    e.preventDefault();
+    const payload = {
+      ...form,
+      category_id: form.category_id ? Number(form.category_id) : null,
+      price: Number(form.price),
+      mrp: form.mrp ? Number(form.mrp) : null,
+      stock_qty: Number(form.stock_qty || 0),
+    };
+
+    const url = editingId ? `/api/admin/products/${editingId}` : '/api/admin/products';
+    const method = editingId ? 'PUT' : 'POST';
+
+    const res = await fetch(url, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-pin': pin,
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      showToast(data.error || 'Failed to save product', 'error');
+      return;
+    }
+
+    showToast(editingId ? 'Product updated!' : 'New product added to storefront!');
+    setFormOpen(false);
+    await refreshStore();
+  };
+
+  const handleToggleStock = async (p) => {
+    const res = await fetch(`/api/admin/products/${p.id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-pin': pin,
+      },
+      body: JSON.stringify({ in_stock: !p.in_stock }),
+    });
+    if (res.ok) {
+      await refreshStore();
+      showToast(`${p.name} marked ${!p.in_stock ? 'In Stock' : 'Out of Stock'}`);
+    }
+  };
+
+  const handleToggleFreeze = async (p) => {
+    const res = await fetch(`/api/admin/products/${p.id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-pin': pin,
+      },
+      body: JSON.stringify({ is_frozen: !p.is_frozen }),
+    });
+    if (res.ok) {
+      await refreshStore();
+      showToast(`${p.name} ${!p.is_frozen ? 'frozen (temporarily paused)' : 'unfrozen & live!'}`);
+    }
+  };
+
+  const handleToggleBestSeller = async (p) => {
+    const res = await fetch(`/api/admin/products/${p.id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-pin': pin,
+      },
+      body: JSON.stringify({ is_best_seller: !p.is_best_seller }),
+    });
+    if (res.ok) {
+      await refreshStore();
+      showToast(`${p.name} ${!p.is_best_seller ? 'pushed to Best Sellers!' : 'removed from Best Sellers'}`);
+    }
+  };
+
+  const handleCreatePromo = async (e) => {
+    e.preventDefault();
+    const res = await fetch('/api/admin/promotions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-pin': pin,
+      },
+      body: JSON.stringify(promoForm),
+    });
+    if (res.ok) {
+      setPromoForm(EMPTY_PROMO);
+      await Promise.all([loadAdminData(pin), refreshStore()]);
+      showToast('Scheduled offer / festival campaign saved!');
+    }
+  };
+
+  const handleTogglePromo = async (promo) => {
+    const res = await fetch(`/api/admin/promotions/${promo.id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-pin': pin,
+      },
+      body: JSON.stringify({ enabled: !promo.enabled }),
+    });
+    if (res.ok) {
+      await Promise.all([loadAdminData(pin), refreshStore()]);
+      showToast(`${promo.title} ${!promo.enabled ? 'activated' : 'paused'}`);
+    }
+  };
+
+  const handleDeletePromo = async (promo) => {
+    const res = await fetch(`/api/admin/promotions/${promo.id}`, {
+      method: 'DELETE',
+      headers: { 'x-admin-pin': pin },
+    });
+    if (res.ok) {
+      await Promise.all([loadAdminData(pin), refreshStore()]);
+      showToast('Promotion deleted');
+    }
+  };
+
+  const handleDeleteProduct = async (p) => {
+    if (!window.confirm(`Delete "${p.name}"?`)) return;
+    const res = await fetch(`/api/admin/products/${p.id}`, {
+      method: 'DELETE',
+      headers: { 'x-admin-pin': pin },
+    });
+    if (res.ok) {
+      await refreshStore();
+      showToast('Product deleted');
+    }
+  };
+
+  const handleAddCategory = async (e) => {
+    e.preventDefault();
+    if (!newCatName.trim()) return;
+    const res = await fetch('/api/admin/categories', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-pin': pin,
+      },
+      body: JSON.stringify({ name: newCatName.trim(), emoji: newCatEmoji || '🌿' }),
+    });
+    if (res.ok) {
+      setNewCatName('');
+      await refreshStore();
+      showToast('Category added!');
+    }
+  };
+
+  const handleDeleteCategory = async (cat) => {
+    if (!window.confirm(`Delete category "${cat.name}"? Products will move to More Items.`)) return;
+    const res = await fetch(`/api/admin/categories/${cat.id}`, {
+      method: 'DELETE',
+      headers: { 'x-admin-pin': pin },
+    });
+    if (res.ok) {
+      await refreshStore();
+      showToast('Category deleted');
+    }
+  };
+
+  const handleUpdateOrder = async (ordId, patch) => {
+    const res = await fetch(`/api/admin/orders/${ordId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-pin': pin,
+      },
+      body: JSON.stringify(patch),
+    });
+    if (res.ok) {
+      const updated = await res.json();
+      setOrders((prev) => prev.map((o) => (o.id === ordId ? updated : o)));
+      showToast(`Order #${updated.order_number} updated`);
+    }
+  };
+
+  const handleSaveSettings = async (e) => {
+    e.preventDefault();
+    const res = await fetch('/api/admin/settings', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-pin': pin,
+      },
+      body: JSON.stringify(adminSettings),
+    });
+    if (res.ok) {
+      const updated = await res.json();
+      setAdminSettings(updated);
+      if (updated.admin_pin && updated.admin_pin !== pin) {
+        sessionStorage.setItem(ADMIN_PIN_KEY, updated.admin_pin);
+        setPin(updated.admin_pin);
+      }
+      await refreshStore();
+      showToast('Store settings saved!');
+    }
+  };
+
+  const handleTestTelegram = async () => {
+    const res = await fetch('/api/admin/telegram/test', {
+      method: 'POST',
+      headers: { 'x-admin-pin': pin },
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showToast('Test reminder sent to your Telegram!');
+    } else {
+      showToast(data.error || 'Telegram test failed', 'error');
+    }
+  };
+
+  const handleTelegramReminder = async (orderId = null) => {
+    const res = await fetch('/api/admin/telegram/remind', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-pin': pin,
+      },
+      body: JSON.stringify({ orderId }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showToast(orderId ? 'Order reminder sent to Telegram!' : 'Pending orders summary sent to Telegram!');
+    } else {
+      showToast(data.error || 'Could not send Telegram reminder', 'error');
+    }
+  };
+
+  if (!authed) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16">
+        <div className="rounded-3xl border border-[#DCE7E1] bg-white p-7 shadow-lg text-center space-y-5">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#0B3B2E] text-white">
+            <Lock className="h-6 w-6" />
+          </div>
+          <div>
+            <h1 className="font-display text-2xl font-bold text-[#0B3B2E]">Store Owner Admin</h1>
+            <p className="mt-1 text-xs text-[#587266]">
+              Add new plants, upload photos, update prices, manage orders &amp; UPI settings.
+            </p>
+          </div>
+
+          <form onSubmit={handleLoginSubmit} className="space-y-3 text-left">
+            <label className="block text-xs font-bold text-[#355246]">Owner PIN</label>
+            <input
+              type="password"
+              value={pinInput}
+              onChange={(e) => setPinInput(e.target.value)}
+              placeholder="Enter PIN"
+              className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-4 py-2.5 text-sm font-semibold focus:border-[#0D5C46] focus:outline-none"
+            />
+            <p className="text-[11px] text-[#5A7569]">
+              Default local PIN: <code className="rounded bg-[#EFF5F1] px-1.5 py-0.5 font-bold">lotus123</code> (you
+              can change it in Settings)
+            </p>
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-[#0B3B2E] py-3 text-sm font-extrabold text-white hover:bg-[#0F513E]"
+            >
+              Unlock Admin Panel
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  const filteredProducts = products.filter((p) =>
+    p.name.toLowerCase().includes(prodFilter.trim().toLowerCase())
+  );
+  const previewOff = discountPercent(form.price, form.mrp);
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-6 pb-20 sm:px-6 space-y-6">
+      {/* Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DCE7E1] bg-white p-4 shadow-xs">
+        <div>
+          <h1 className="font-display text-xl font-bold text-[#0B3B2E] sm:text-2xl">
+            Store Owner Dashboard
+          </h1>
+          <p className="text-xs text-[#587266]">
+            {products.length} products • {categories.length} categories • {orders.length} orders
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={openAddProduct}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B3B2E] px-4 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-[#0F513E]"
+          >
+            <Plus className="h-4 w-4" />
+            Add New Product
+          </button>
+
+          <a
+            href={`https://api.whatsapp.com/send?text=${encodeURIComponent(
+              buildFullCatalogWhatsAppText(categories, products, settings, window.location.origin)
+            )}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] px-3.5 py-2 text-xs font-extrabold text-white hover:bg-[#15803D]"
+          >
+            <Send className="h-3.5 w-3.5" />
+            Send Full Catalog
+          </a>
+
+          <Link
+            to="/catalog"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE7E1] bg-[#F6F9F7] px-3.5 py-2 text-xs font-bold text-[#11221B] hover:bg-[#EAF3EE]"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            PDF Catalog
+          </Link>
+
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE7E1] bg-[#F6F9F7] px-3.5 py-2 text-xs font-bold text-[#11221B] hover:bg-[#EAF3EE]"
+          >
+            View Store <ExternalLink className="h-3.5 w-3.5" />
+          </Link>
+
+          <button
+            onClick={handleLogout}
+            className="inline-flex items-center gap-1 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs font-bold text-[#B91C1C]"
+          >
+            <LogOut className="h-3.5 w-3.5" /> Lock
+          </button>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex flex-wrap gap-2">
+        {[
+          { id: 'products', label: `Products (${products.length})`, icon: Package },
+          { id: 'promotions', label: `Offers & Festivals (${promotions.length})`, icon: Sparkles },
+          { id: 'categories', label: `Categories (${categories.length})`, icon: FolderTree },
+          { id: 'orders', label: `Orders (${orders.length})`, icon: ClipboardList },
+          { id: 'otps', label: `OTP Desk (${otps.length})`, icon: ShieldCheck },
+          { id: 'settings', label: 'Store & UPI Settings', icon: Settings },
+        ].map((t) => {
+          const Icon = t.icon;
+          return (
+            <button
+              key={t.id}
+              onClick={() => setTab(t.id)}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold transition ${
+                tab === t.id
+                  ? 'bg-[#0B3B2E] text-white shadow-xs'
+                  : 'border border-[#DCE7E1] bg-white text-[#2E4A3E] hover:bg-[#EFF7F3]'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* PRODUCTS TAB */}
+      {tab === 'products' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <input
+              type="text"
+              value={prodFilter}
+              onChange={(e) => setProdFilter(e.target.value)}
+              placeholder="Filter products by name..."
+              className="w-full max-w-sm rounded-xl border border-[#D4E2DA] bg-white px-4 py-2 text-sm focus:border-[#0D5C46] focus:outline-none"
+            />
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-[#DCE7E1] bg-white shadow-xs">
+            <div className="divide-y divide-[#EFF4F1]">
+              {filteredProducts.map((p) => (
+                <div key={p.id} className="flex flex-wrap items-center justify-between gap-4 p-4 hover:bg-[#FAFDFB]">
+                  <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#EFF5F1]">
+                      <ProductMedia images={p.images} videos={p.videos} alt={p.name} compact />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-extrabold text-[#11221B]">{p.name}</p>
+                      <p className="text-xs text-[#5A7569]">
+                        {p.category_emoji} {p.category_name || 'Uncategorized'} •{' '}
+                        <strong className="text-[#0B3B2E]">{formatINR(p.price)}</strong>
+                        {p.mrp ? ` (MRP ${formatINR(p.mrp)})` : ''}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={() => handleToggleBestSeller(p)}
+                      title="Toggle Best Seller"
+                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-extrabold ${
+                        p.is_best_seller
+                          ? 'bg-[#FEF3C7] text-[#B45309]'
+                          : 'border border-[#DCE7E1] bg-white text-[#5A7569]'
+                      }`}
+                    >
+                      <Star className={`h-3 w-3 ${p.is_best_seller ? 'fill-[#D97706]' : ''}`} />
+                      Best Seller
+                    </button>
+
+                    <button
+                      onClick={() => handleToggleFreeze(p)}
+                      title="Freeze / Pause product temporarily"
+                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-extrabold ${
+                        p.is_frozen
+                          ? 'bg-sky-100 text-sky-900'
+                          : 'border border-[#DCE7E1] bg-white text-[#5A7569]'
+                      }`}
+                    >
+                      <Snowflake className="h-3 w-3" />
+                      {p.is_frozen ? 'Frozen' : 'Freeze'}
+                    </button>
+
+                    <button
+                      onClick={() => handleToggleStock(p)}
+                      className={`rounded-full px-3 py-1 text-[11px] font-extrabold ${
+                        p.in_stock
+                          ? 'bg-[#DCFCE7] text-[#15803D]'
+                          : 'bg-[#FEE2E2] text-[#B91C1C]'
+                      }`}
+                    >
+                      {p.in_stock ? 'In Stock' : 'Out of Stock'}
+                    </button>
+
+                    <button
+                      onClick={() => openEditProduct(p)}
+                      className="rounded-xl border border-[#DCE7E1] p-2 text-[#0D5C46] hover:bg-[#EFF7F3]"
+                      title="Edit product"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+
+                    <button
+                      onClick={() => handleDeleteProduct(p)}
+                      className="rounded-xl border border-[#FECACA] p-2 text-[#B91C1C] hover:bg-[#FEF2F2]"
+                      title="Delete product"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* OFFERS & FESTIVALS TAB */}
+      {tab === 'promotions' && (
+        <div className="grid gap-6 lg:grid-cols-12">
+          <form
+            onSubmit={handleCreatePromo}
+            className="rounded-2xl border border-[#DCE7E1] bg-white p-5 space-y-4 lg:col-span-5 h-fit"
+          >
+            <div>
+              <h2 className="font-display text-lg font-bold text-[#0B3B2E]">
+                Schedule Offer / Festival Sale
+              </h2>
+              <p className="text-xs text-[#587266]">
+                Auto-activates based on Indian dates, days of week, and IST timings.
+              </p>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#355246]">Offer / Festival Title *</label>
+              <input
+                required
+                type="text"
+                value={promoForm.title}
+                onChange={(e) => setPromoForm({ ...promoForm, title: e.target.value })}
+                placeholder="e.g. Diwali Aquascape Sale 🪔"
+                className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3.5 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#355246]">Subtitle</label>
+              <input
+                type="text"
+                value={promoForm.subtitle}
+                onChange={(e) => setPromoForm({ ...promoForm, subtitle: e.target.value })}
+                placeholder="Extra discount on best-selling live plants!"
+                className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3.5 py-2 text-sm"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">Badge Text</label>
+                <input
+                  type="text"
+                  value={promoForm.badge_text}
+                  onChange={(e) => setPromoForm({ ...promoForm, badge_text: e.target.value })}
+                  placeholder="FESTIVAL OFFER"
+                  className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3 py-2 text-xs font-bold"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">Extra Discount (%)</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="90"
+                  value={promoForm.discount_percent}
+                  onChange={(e) => setPromoForm({ ...promoForm, discount_percent: e.target.value })}
+                  className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3 py-2 text-sm font-bold"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#355246]">Apply Offer To</label>
+              <select
+                value={promoForm.target_type}
+                onChange={(e) => setPromoForm({ ...promoForm, target_type: e.target.value })}
+                className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3 py-2 text-sm font-semibold"
+              >
+                <option value="ALL">All Products</option>
+                <option value="BEST_SELLERS">Best Sellers Only (★)</option>
+                <option value="CATEGORY">Specific Category</option>
+              </select>
+            </div>
+
+            {promoForm.target_type === 'CATEGORY' && (
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">Category</label>
+                <select
+                  value={promoForm.target_category_id}
+                  onChange={(e) => setPromoForm({ ...promoForm, target_category_id: e.target.value })}
+                  className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3 py-2 text-sm"
+                >
+                  <option value="">Choose category...</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.emoji} {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">Start Date (Optional)</label>
+                <input
+                  type="date"
+                  value={promoForm.start_date}
+                  onChange={(e) => setPromoForm({ ...promoForm, start_date: e.target.value })}
+                  className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">End Date (Optional)</label>
+                <input
+                  type="date"
+                  value={promoForm.end_date}
+                  onChange={(e) => setPromoForm({ ...promoForm, end_date: e.target.value })}
+                  className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-[#355246]">Active Days of Week</label>
+              <div className="flex flex-wrap gap-1.5">
+                {WEEK_DAYS.map((d) => {
+                  const selected = promoForm.days_of_week.split(',').includes(d.id);
+                  return (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => {
+                        const list = promoForm.days_of_week.split(',').filter(Boolean);
+                        const next = selected ? list.filter((x) => x !== d.id) : [...list, d.id];
+                        setPromoForm({ ...promoForm, days_of_week: next.join(',') });
+                      }}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-extrabold ${
+                        selected ? 'bg-[#0B3B2E] text-white' : 'border border-[#D4E2DA] text-[#5A7569]'
+                      }`}
+                    >
+                      {d.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">Start Time (IST)</label>
+                <input
+                  type="time"
+                  value={promoForm.start_time}
+                  onChange={(e) => setPromoForm({ ...promoForm, start_time: e.target.value })}
+                  className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">End Time (IST)</label>
+                <input
+                  type="time"
+                  value={promoForm.end_time}
+                  onChange={(e) => setPromoForm({ ...promoForm, end_time: e.target.value })}
+                  className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-[#0B3B2E] py-2.5 text-xs font-extrabold text-white hover:bg-[#0F513E]"
+            >
+              + Create Scheduled Offer
+            </button>
+          </form>
+
+          <div className="space-y-3 lg:col-span-7">
+            {promotions.map((pr) => (
+              <div
+                key={pr.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DCE7E1] bg-white p-4 shadow-xs"
+              >
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                        pr.active_now
+                          ? 'bg-[#DCFCE7] text-[#15803D]'
+                          : pr.enabled
+                          ? 'bg-[#FEF3C7] text-[#B45309]'
+                          : 'bg-[#F1F5F3] text-[#6B8277]'
+                      }`}
+                    >
+                      {pr.active_now ? '● ACTIVE NOW' : pr.enabled ? '🕒 Scheduled' : 'Paused'}
+                    </span>
+                    <span className="rounded-md bg-[#EFF7F3] px-2 py-0.5 text-[10px] font-extrabold text-[#0D5C46]">
+                      {pr.discount_percent}% OFF • {pr.target_type}
+                    </span>
+                  </div>
+                  <p className="text-sm font-extrabold text-[#0B3B2E]">{pr.title}</p>
+                  <p className="text-[11px] text-[#587266]">
+                    IST {pr.start_time}–{pr.end_time}
+                    {pr.start_date || pr.end_date ? ` • Dates: ${pr.start_date || 'Any'} to ${pr.end_date || 'Any'}` : ''}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => handleTogglePromo(pr)}
+                    className={`rounded-xl px-3.5 py-1.5 text-xs font-extrabold ${
+                      pr.enabled
+                        ? 'border border-[#D4E2DA] bg-[#FAFDFB] text-[#355246]'
+                        : 'bg-[#0D5C46] text-white'
+                    }`}
+                  >
+                    {pr.enabled ? 'Pause' : 'Activate'}
+                  </button>
+                  <button
+                    onClick={() => handleDeletePromo(pr)}
+                    aria-label={`Delete ${pr.title}`}
+                    className="rounded-xl border border-[#FECACA] p-2 text-[#B91C1C] hover:bg-[#FEF2F2]"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* CATEGORIES TAB */}
+      {tab === 'categories' && (
+        <div className="grid gap-6 lg:grid-cols-12">
+          <form
+            onSubmit={handleAddCategory}
+            className="rounded-2xl border border-[#DCE7E1] bg-white p-5 space-y-4 lg:col-span-5 h-fit"
+          >
+            <h2 className="font-display text-lg font-bold text-[#0B3B2E]">Add New Category</h2>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={newCatEmoji}
+                onChange={(e) => setNewCatEmoji(e.target.value)}
+                className="w-16 rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3 py-2 text-center text-lg"
+                placeholder="🪷"
+              />
+              <input
+                required
+                type="text"
+                value={newCatName}
+                onChange={(e) => setNewCatName(e.target.value)}
+                placeholder="Category name (e.g. Tissue Culture)"
+                className="flex-1 rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3.5 py-2 text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-[#0B3B2E] py-2.5 text-xs font-extrabold text-white hover:bg-[#0F513E]"
+            >
+              + Create Category
+            </button>
+          </form>
+
+          <div className="rounded-2xl border border-[#DCE7E1] bg-white divide-y divide-[#EFF4F1] lg:col-span-7">
+            {categories.map((c) => (
+              <div key={c.id} className="flex items-center justify-between px-4 py-3">
+                <div className="flex items-center gap-3">
+                  <span className="text-xl">{c.emoji || '🌿'}</span>
+                  <div>
+                    <p className="text-sm font-bold text-[#11221B]">{c.name}</p>
+                    <p className="text-[11px] text-[#5A7569]">
+                      {products.filter((p) => p.category_id === c.id).length} products
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => handleDeleteCategory(c)}
+                  className="rounded-lg p-2 text-[#B91C1C] hover:bg-[#FEF2F2]"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ORDERS TAB */}
+      {tab === 'orders' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DCE7E1] bg-white p-4">
+            <div>
+              <h2 className="font-display text-base font-bold text-[#0B3B2E]">Order Management &amp; Reminders</h2>
+              <p className="text-xs text-[#587266]">
+                Send payment/receipt links to customers via WhatsApp or trigger packing reminders to your Telegram.
+              </p>
+            </div>
+            <button
+              onClick={() => handleTelegramReminder(null)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0284C7] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#0369A1]"
+            >
+              <Bell className="h-4 w-4" />
+              Send Pending Summary to Telegram
+            </button>
+          </div>
+          {orders.map((ord) => {
+            const receiptMsg = buildWhatsAppReceiptText(ord, settings, window.location.origin);
+            const customerWaLink = buildWhatsAppLink(ord.customer_phone, receiptMsg);
+
+            return (
+              <div key={ord.id} className="rounded-2xl border border-[#DCE7E1] bg-white p-5 shadow-xs space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-extrabold text-[#0B3B2E]">Order #{ord.order_number}</h3>
+                      <Link
+                        to={`/order-status/${ord.short_code}`}
+                        className="text-xs font-bold text-[#0D5C46] underline"
+                      >
+                        /order-status/{ord.short_code}
+                      </Link>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                          ord.wa_verified
+                            ? 'bg-[#DCFCE7] text-[#15803D]'
+                            : 'bg-[#FEF3C7] text-[#B45309]'
+                        }`}
+                      >
+                        {ord.wa_verified ? 'QR Unlocked (Human Verified)' : 'QR Locked (Awaiting WA)'}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-[#4F6B5E]">
+                      <strong>{ord.customer_name}</strong> ({ord.customer_phone}) —{' '}
+                      {[ord.address_line, ord.city, ord.state, ord.pincode].filter(Boolean).join(', ')}
+                    </p>
+                    {ord.utr_number && (
+                      <p className="mt-1 inline-block rounded-lg bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-extrabold text-[#B45309]">
+                        Customer Submitted UTR: {ord.utr_number}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="text-right">
+                    <p className="text-lg font-extrabold text-[#0B3B2E]">{formatINR(ord.grand_total)}</p>
+                    <p className="text-[11px] text-[#5A7569]">{ord.payment_method}</p>
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-[#F6F9F7] p-3 text-xs text-[#2E4A3E]">
+                  {(ord.items || []).map((i, idx) => (
+                    <span key={idx} className="mr-3 inline-block font-semibold">
+                      • {i.qty}× {i.name} ({formatINR(i.price * i.qty)})
+                    </span>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#EFF4F1]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={ord.order_status}
+                      onChange={(e) => handleUpdateOrder(ord.id, { order_status: e.target.value })}
+                      className="rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3 py-1.5 text-xs font-bold text-[#11221B]"
+                    >
+                      {['PLACED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'].map((s) => (
+                        <option key={s} value={s}>
+                          Order: {s}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={ord.payment_status}
+                      onChange={(e) => handleUpdateOrder(ord.id, { payment_status: e.target.value })}
+                      className="rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3 py-1.5 text-xs font-bold text-[#11221B]"
+                    >
+                      {['UNPAID', 'VERIFICATION_PENDING', 'PAID'].map((s) => (
+                        <option key={s} value={s}>
+                          Payment: {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={() => handleUpdateOrder(ord.id, { wa_verified: !ord.wa_verified })}
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
+                        ord.wa_verified
+                          ? 'border border-[#D4E2DA] bg-[#F6F9F7] text-[#355246] hover:bg-[#FEE2E2] hover:text-[#B91C1C]'
+                          : 'bg-[#D97706] text-white hover:bg-[#B45309]'
+                      }`}
+                    >
+                      {ord.wa_verified ? (
+                        <>
+                          <QrCode className="h-3.5 w-3.5" /> Lock UPI QR
+                        </>
+                      ) : (
+                        <>
+                          <Unlock className="h-3.5 w-3.5" /> Human Verified — Unlock UPI QR
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      onClick={() => handleTelegramReminder(ord.id)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#BAE6FD] bg-[#F0F9FF] px-3.5 py-2 text-xs font-extrabold text-[#0369A1] hover:bg-[#E0F2FE]"
+                    >
+                      <Bell className="h-3.5 w-3.5" />
+                      Remind on Telegram
+                    </button>
+
+                    <a
+                      href={customerWaLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#15803D]"
+                    >
+                      <MessageCircle className="h-4 w-4" />
+                      Send Receipt to Customer on WhatsApp
+                    </a>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* OTP DESK TAB */}
+      {tab === 'otps' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DCE7E1] bg-white p-4">
+            <div>
+              <h2 className="font-display text-lg font-bold text-[#0B3B2E]">
+                Free Customer Phone OTP Desk
+              </h2>
+              <p className="text-xs text-[#587266]">
+                When using Free WhatsApp-Assisted OTP mode, tap "Send OTP on WhatsApp" to send the code to the customer for ₹0.
+              </p>
+            </div>
+            <button
+              onClick={() => loadAdminData(pin)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCE7E1] bg-[#F6F9F7] px-3.5 py-2 text-xs font-bold text-[#0B3B2E] hover:bg-[#EAF3EE]"
+            >
+              <RefreshCw className="h-3.5 w-3.5" /> Refresh
+            </button>
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-[#DCE7E1] bg-white divide-y divide-[#EFF4F1]">
+            {otps.length === 0 ? (
+              <div className="p-8 text-center text-sm text-[#5A7569]">No OTP requests yet.</div>
+            ) : (
+              otps.map((o) => {
+                const otpWaText = `Hi! Your ${
+                  settings.store_name || 'MOONSTAR AQUA'
+                } verification OTP is *${o.code}*. Valid for 5 minutes.`;
+                const sendOtpWa = buildWhatsAppLink(o.phone, otpWaText);
+                const expired = Date.now() > Number(o.expires_at);
+
+                return (
+                  <div key={o.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                    <div>
+                      <p className="text-sm font-extrabold text-[#0B3B2E]">
+                        +91 {o.phone}{' '}
+                        <span className="ml-2 rounded-lg bg-[#EFF7F3] px-2.5 py-0.5 font-mono text-sm font-black text-[#0D5C46]">
+                          {o.code}
+                        </span>
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[#5A7569]">
+                        {o.verified ? 'Verified ✓' : expired ? 'Expired' : 'Active (5 min)'} • {o.created_at}
+                      </p>
+                    </div>
+
+                    <a
+                      href={sendOtpWa}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] px-3.5 py-2 text-xs font-extrabold text-white hover:bg-[#15803D]"
+                    >
+                      <MessageCircle className="h-4 w-4" />
+                      Send OTP on WhatsApp
+                    </a>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* SETTINGS TAB */}
+      {tab === 'settings' && (
+        <form
+          onSubmit={handleSaveSettings}
+          className="rounded-2xl border border-[#DCE7E1] bg-white p-6 shadow-xs space-y-5 max-w-3xl"
+        >
+          <h2 className="font-display text-xl font-bold text-[#0B3B2E]">Store, Delivery &amp; Direct UPI Settings</h2>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#355246]">Store Name</label>
+              <input
+                type="text"
+                value={adminSettings.store_name || ''}
+                onChange={(e) => setAdminSettings({ ...adminSettings, store_name: e.target.value })}
+                className="w-full rounded-xl border border-[#D4E2DA] px-3.5 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label className="block text-xs font-bold text-[#355246]">WhatsApp Number (with 91)</label>
+                <a
+                  href={buildWhatsAppLink(
+                    adminSettings.whatsapp_number || '919619001470',
+                    buildWhatsAppReceiptText(
+                      orders[0] || {
+                        order_number: '14371973',
+                        short_code: 'tcupUItf',
+                        grand_total: 340,
+                        delivery_charge: 190,
+                        items: [{ name: 'Water Primrose', qty: 1, price: 50 }],
+                      },
+                      adminSettings,
+                      window.location.origin
+                    )
+                  )}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[11px] font-extrabold text-[#15803D] underline"
+                >
+                  Test WhatsApp on {adminSettings.whatsapp_number || '919619001470'} →
+                </a>
+              </div>
+              <input
+                type="text"
+                value={adminSettings.whatsapp_number || ''}
+                onChange={(e) => setAdminSettings({ ...adminSettings, whatsapp_number: e.target.value })}
+                className="w-full rounded-xl border border-[#D4E2DA] px-3.5 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#355246]">Direct UPI ID (for Pay Online QR)</label>
+              <input
+                type="text"
+                value={adminSettings.upi_id || ''}
+                onChange={(e) => setAdminSettings({ ...adminSettings, upi_id: e.target.value })}
+                placeholder="yourname@okaxis"
+                className="w-full rounded-xl border border-[#D4E2DA] px-3.5 py-2 text-sm font-semibold"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#355246]">UPI Payee Display Name</label>
+              <input
+                type="text"
+                value={adminSettings.upi_name || ''}
+                onChange={(e) => setAdminSettings({ ...adminSettings, upi_name: e.target.value })}
+                className="w-full rounded-xl border border-[#D4E2DA] px-3.5 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#355246]">Delivery Charge (₹)</label>
+              <input
+                type="number"
+                value={adminSettings.delivery_charge || '190'}
+                onChange={(e) => setAdminSettings({ ...adminSettings, delivery_charge: e.target.value })}
+                className="w-full rounded-xl border border-[#D4E2DA] px-3.5 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#355246]">Free Delivery Above (₹, 0 = disabled)</label>
+              <input
+                type="number"
+                value={adminSettings.free_delivery_above || '0'}
+                onChange={(e) => setAdminSettings({ ...adminSettings, free_delivery_above: e.target.value })}
+                className="w-full rounded-xl border border-[#D4E2DA] px-3.5 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#355246]">Phone Number</label>
+              <input
+                type="text"
+                value={adminSettings.phone_number || ''}
+                onChange={(e) => setAdminSettings({ ...adminSettings, phone_number: e.target.value })}
+                className="w-full rounded-xl border border-[#D4E2DA] px-3.5 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#355246]">Admin PIN</label>
+              <input
+                type="text"
+                value={adminSettings.admin_pin || ''}
+                onChange={(e) => setAdminSettings({ ...adminSettings, admin_pin: e.target.value })}
+                className="w-full rounded-xl border border-[#D4E2DA] px-3.5 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-[#355246]">Store Tagline</label>
+            <textarea
+              rows={2}
+              value={adminSettings.store_tagline || ''}
+              onChange={(e) => setAdminSettings({ ...adminSettings, store_tagline: e.target.value })}
+              className="w-full rounded-xl border border-[#D4E2DA] px-3.5 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-[#355246]">Store Address</label>
+            <input
+              type="text"
+              value={adminSettings.address || ''}
+              onChange={(e) => setAdminSettings({ ...adminSettings, address: e.target.value })}
+              className="w-full rounded-xl border border-[#D4E2DA] px-3.5 py-2 text-sm"
+            />
+          </div>
+
+          <div className="rounded-xl border border-[#DCE7E1] bg-[#F6F9F7] px-3.5 py-2.5 text-xs font-bold text-[#355246]">
+            Prepaid-Only Store Policy Active (Cash on Delivery removed to protect live aquatic plants).
+          </div>
+
+          {/* Phone OTP Verification Settings */}
+          <div className="rounded-2xl border border-[#DCE7E1] bg-[#F7FAF8] p-4 space-y-3">
+            <h3 className="text-sm font-extrabold text-[#0B3B2E]">Phone OTP Verification Settings</h3>
+
+            <label className="flex items-center gap-2 text-xs font-bold text-[#355246]">
+              <input
+                type="checkbox"
+                checked={String(adminSettings.otp_required_checkout || 'true') === 'true'}
+                onChange={(e) =>
+                  setAdminSettings({
+                    ...adminSettings,
+                    otp_required_checkout: e.target.checked ? 'true' : 'false',
+                  })
+                }
+                className="accent-[#0D5C46]"
+              />
+              Require Mobile OTP verification before placing order at Checkout
+            </label>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#355246]">OTP Delivery Mode</label>
+              <select
+                value={adminSettings.otp_provider || 'free_screen'}
+                onChange={(e) => setAdminSettings({ ...adminSettings, otp_provider: e.target.value })}
+                className="w-full rounded-xl border border-[#D4E2DA] bg-white px-3.5 py-2 text-sm font-semibold"
+              >
+                <option value="free_screen">Free Instant OTP (₹0 — shows code on screen)</option>
+                <option value="whatsapp_assist">
+                  Free WhatsApp-Assisted OTP (₹0 — send via Admin OTP Desk)
+                </option>
+                <option value="fast2sms">Fast2SMS Automated SMS (API Key required)</option>
+                <option value="webhook">Custom Webhook (Telegram / n8n / Bot Relay)</option>
+              </select>
+            </div>
+
+            {adminSettings.otp_provider === 'fast2sms' && (
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">Fast2SMS API Key</label>
+                <input
+                  type="password"
+                  value={adminSettings.fast2sms_api_key || ''}
+                  onChange={(e) => setAdminSettings({ ...adminSettings, fast2sms_api_key: e.target.value })}
+                  placeholder="Paste your Fast2SMS authorization key"
+                  className="w-full rounded-xl border border-[#D4E2DA] bg-white px-3.5 py-2 text-sm"
+                />
+              </div>
+            )}
+
+            {adminSettings.otp_provider === 'webhook' && (
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">OTP Webhook URL</label>
+                <input
+                  type="url"
+                  value={adminSettings.otp_webhook_url || ''}
+                  onChange={(e) => setAdminSettings({ ...adminSettings, otp_webhook_url: e.target.value })}
+                  placeholder="https://your-webhook-url/send-otp"
+                  className="w-full rounded-xl border border-[#D4E2DA] bg-white px-3.5 py-2 text-sm"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Telegram Bot Owner Alerts & Reminders (100% Free Forever) */}
+          <div className="rounded-2xl border border-[#BAE6FD] bg-[#F0F9FF] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-[#0C4A6E]">
+                  <Bell className="h-4 w-4 text-[#0284C7]" />
+                  Telegram Bot Alerts &amp; Packing Reminders (100% Free)
+                </h3>
+                <p className="text-[11px] text-[#0369A1]">
+                  Create a free bot with <strong>@BotFather</strong> &amp; get your Chat ID from{' '}
+                  <strong>@userinfobot</strong> on Telegram, paste below, and click Save Settings.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleTestTelegram}
+                className="rounded-xl bg-[#0284C7] px-3.5 py-2 text-xs font-extrabold text-white hover:bg-[#0369A1]"
+              >
+                Test Telegram Alert
+              </button>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#0C4A6E]">Telegram Bot Token</label>
+                <input
+                  type="password"
+                  value={adminSettings.telegram_bot_token || ''}
+                  onChange={(e) => setAdminSettings({ ...adminSettings, telegram_bot_token: e.target.value })}
+                  placeholder="123456789:ABCdef..."
+                  className="w-full rounded-xl border border-[#BAE6FD] bg-white px-3.5 py-2 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#0C4A6E]">Your Telegram Chat ID</label>
+                <input
+                  type="text"
+                  value={adminSettings.telegram_chat_id || ''}
+                  onChange={(e) => setAdminSettings({ ...adminSettings, telegram_chat_id: e.target.value })}
+                  placeholder="e.g. 987654321"
+                  className="w-full rounded-xl border border-[#BAE6FD] bg-white px-3.5 py-2 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-4 pt-1">
+              <label className="flex items-center gap-2 text-xs font-bold text-[#0C4A6E]">
+                <input
+                  type="checkbox"
+                  checked={String(adminSettings.telegram_notify_orders || 'true') === 'true'}
+                  onChange={(e) =>
+                    setAdminSettings({
+                      ...adminSettings,
+                      telegram_notify_orders: e.target.checked ? 'true' : 'false',
+                    })
+                  }
+                  className="accent-[#0284C7]"
+                />
+                Alert on New Orders
+              </label>
+
+              <label className="flex items-center gap-2 text-xs font-bold text-[#0C4A6E]">
+                <input
+                  type="checkbox"
+                  checked={String(adminSettings.telegram_notify_utr || 'true') === 'true'}
+                  onChange={(e) =>
+                    setAdminSettings({
+                      ...adminSettings,
+                      telegram_notify_utr: e.target.checked ? 'true' : 'false',
+                    })
+                  }
+                  className="accent-[#0284C7]"
+                />
+                Alert on UPI UTR Payment
+              </label>
+
+              <label className="flex items-center gap-2 text-xs font-bold text-[#0C4A6E]">
+                <input
+                  type="checkbox"
+                  checked={String(adminSettings.telegram_notify_otp || 'true') === 'true'}
+                  onChange={(e) =>
+                    setAdminSettings({
+                      ...adminSettings,
+                      telegram_notify_otp: e.target.checked ? 'true' : 'false',
+                    })
+                  }
+                  className="accent-[#0284C7]"
+                />
+                Alert on OTP Requests
+              </label>
+            </div>
+          </div>
+
+          {/* WhatsApp QR Gate & UPI Split Pay Settings */}
+          <div className="rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] p-4 space-y-3">
+            <h3 className="text-sm font-extrabold text-[#92400E]">
+              WhatsApp Human-Verify QR Gate &amp; UPI Split Pay (&gt; ₹2,000)
+            </h3>
+
+            <label className="flex items-center gap-2 text-xs font-bold text-[#78350F]">
+              <input
+                type="checkbox"
+                checked={String(adminSettings.require_human_wa_before_qr || 'true') === 'true'}
+                onChange={(e) =>
+                  setAdminSettings({
+                    ...adminSettings,
+                    require_human_wa_before_qr: e.target.checked ? 'true' : 'false',
+                  })
+                }
+                className="accent-[#D97706]"
+              />
+              Verify real human on WhatsApp before unlocking UPI QR Code on new orders
+            </label>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#78350F]">
+                  Enable UPI Split Pay Above (₹)
+                </label>
+                <input
+                  type="number"
+                  value={adminSettings.upi_split_threshold || '2000'}
+                  onChange={(e) =>
+                    setAdminSettings({ ...adminSettings, upi_split_threshold: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-[#FCD34D] bg-white px-3.5 py-2 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#78350F]">
+                  Max Amount Per Split Part (₹)
+                </label>
+                <input
+                  type="number"
+                  value={adminSettings.upi_split_part_max || '1999'}
+                  onChange={(e) =>
+                    setAdminSettings({ ...adminSettings, upi_split_part_max: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-[#FCD34D] bg-white px-3.5 py-2 text-sm"
+                />
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#0B3B2E] px-6 py-3 text-sm font-extrabold text-white hover:bg-[#0F513E]"
+          >
+            <Check className="h-4 w-4" />
+            Save Settings
+          </button>
+        </form>
+      )}
+
+      {/* ADD / EDIT PRODUCT MODAL */}
+      {formOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={editingId ? 'Edit Product' : 'Add New Product'}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        >
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-xs" onClick={() => setFormOpen(false)} />
+          <div className="relative z-10 w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#E5ECE8] pb-3">
+              <h2 className="font-display text-xl font-bold text-[#0B3B2E]">
+                {editingId ? 'Edit Product' : 'Add New Product'}
+              </h2>
+              <button
+                onClick={() => setFormOpen(false)}
+                aria-label="Close product modal"
+                className="rounded-lg p-1.5 hover:bg-[#EFF5F1]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveProduct} className="mt-4 space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-bold text-[#355246]">Product Name *</label>
+                  <input
+                    required
+                    type="text"
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    placeholder="e.g. White Bowl Lotus Tuber (Pre-Sprouted)"
+                    className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3.5 py-2.5 text-sm focus:border-[#0D5C46] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-[#355246]">Category</label>
+                  <select
+                    value={form.category_id}
+                    onChange={(e) => setForm({ ...form, category_id: e.target.value })}
+                    className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3.5 py-2.5 text-sm"
+                  >
+                    <option value="">More Items (Uncategorized)</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.emoji} {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-[#355246]">Selling Price (₹) *</label>
+                    <input
+                      required
+                      type="number"
+                      min="0"
+                      value={form.price}
+                      onChange={(e) => setForm({ ...form, price: e.target.value })}
+                      placeholder="150"
+                      className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3 py-2.5 text-sm font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-[#355246]">
+                      MRP (₹){previewOff > 0 ? ` • ${previewOff}% OFF` : ''}
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={form.mrp}
+                      onChange={(e) => setForm({ ...form, mrp: e.target.value })}
+                      placeholder="250"
+                      className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3 py-2.5 text-sm"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Product Photo & Video Upload + URL */}
+              <div className="rounded-2xl border border-[#DCE7E1] bg-[#FAFDFB] p-4 space-y-3">
+                <label className="block text-xs font-bold text-[#355246]">
+                  Product Photos &amp; Videos (Optional — upload your real plant media)
+                </label>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#0D5C46] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#094736]">
+                    <Upload className="h-4 w-4" />
+                    {uploading ? 'Uploading...' : 'Upload Photo or Video'}
+                    <input
+                      type="file"
+                      accept="image/*,video/*"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                    />
+                  </label>
+
+                  <div className="flex flex-1 min-w-[200px] gap-1.5">
+                    <input
+                      type="text"
+                      value={imageUrlInput}
+                      onChange={(e) => setImageUrlInput(e.target.value)}
+                      placeholder="Or paste photo / .mp4 video URL..."
+                      className="flex-1 rounded-xl border border-[#D4E2DA] bg-white px-3 py-2 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddImageUrl}
+                      className="rounded-xl border border-[#0D5C46] px-3 py-2 text-xs font-bold text-[#0D5C46]"
+                    >
+                      Add URL
+                    </button>
+                  </div>
+                </div>
+
+                {(form.images.length > 0 || (form.videos && form.videos.length > 0)) && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {form.images.map((url, idx) => (
+                      <div key={`img-${idx}`} className="relative h-16 w-16 overflow-hidden rounded-xl border border-[#D4E2DA]">
+                        <img src={url} alt="" className="h-full w-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm((prev) => ({
+                              ...prev,
+                              images: prev.images.filter((_, i) => i !== idx),
+                            }))
+                          }
+                          aria-label="Remove photo"
+                          className="absolute right-0.5 top-0.5 rounded-full bg-black/70 p-0.5 text-white"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                    {(form.videos || []).map((url, idx) => (
+                      <div key={`vid-${idx}`} className="relative h-16 w-20 overflow-hidden rounded-xl border border-[#0D5C46]">
+                        <video src={url} muted className="h-full w-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm((prev) => ({
+                              ...prev,
+                              videos: (prev.videos || []).filter((_, i) => i !== idx),
+                            }))
+                          }
+                          aria-label="Remove video"
+                          className="absolute right-0.5 top-0.5 rounded-full bg-black/70 p-0.5 text-white"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">Description</label>
+                <textarea
+                  rows={2}
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  placeholder="Describe plant appearance, size/stems included, tank placement..."
+                  className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3.5 py-2 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">Care Notes (Light / CO2 / Soil)</label>
+                <input
+                  type="text"
+                  value={form.care_notes}
+                  onChange={(e) => setForm({ ...form, care_notes: e.target.value })}
+                  placeholder="e.g. Medium light • No CO2 required • Shrimp safe"
+                  className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3.5 py-2 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">
+                  Custom Offer / Festival Tag (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={form.offer_badge}
+                  onChange={(e) => setForm({ ...form, offer_badge: e.target.value })}
+                  placeholder="e.g. Diwali Special / Combo Deal"
+                  className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3.5 py-2 text-sm"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-6 pt-1">
+                <label className="flex items-center gap-2 text-xs font-bold text-[#11221B]">
+                  <input
+                    type="checkbox"
+                    checked={form.in_stock}
+                    onChange={(e) => setForm({ ...form, in_stock: e.target.checked })}
+                    className="accent-[#0D5C46]"
+                  />
+                  In Stock (Available to buy)
+                </label>
+
+                <label className="flex items-center gap-2 text-xs font-bold text-[#B45309]">
+                  <input
+                    type="checkbox"
+                    checked={form.is_best_seller}
+                    onChange={(e) => setForm({ ...form, is_best_seller: e.target.checked })}
+                    className="accent-[#D97706]"
+                  />
+                  Push to Best Sellers (★)
+                </label>
+
+                <label className="flex items-center gap-2 text-xs font-bold text-sky-900">
+                  <input
+                    type="checkbox"
+                    checked={form.is_frozen}
+                    onChange={(e) => setForm({ ...form, is_frozen: e.target.checked })}
+                    className="accent-sky-700"
+                  />
+                  Freeze / Pause Temporarily
+                </label>
+
+                <label className="flex items-center gap-2 text-xs font-bold text-[#11221B]">
+                  <input
+                    type="checkbox"
+                    checked={form.featured}
+                    onChange={(e) => setForm({ ...form, featured: e.target.checked })}
+                    className="accent-[#0D5C46]"
+                  />
+                  Featured Item
+                </label>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-[#E5ECE8]">
+                <button
+                  type="button"
+                  onClick={() => setFormOpen(false)}
+                  className="rounded-xl border border-[#DCE7E1] px-4 py-2.5 text-xs font-bold text-[#4A6559]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-[#0B3B2E] px-6 py-2.5 text-xs font-extrabold text-white hover:bg-[#0F513E]"
+                >
+                  {editingId ? 'Save Changes' : 'Publish Product'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
