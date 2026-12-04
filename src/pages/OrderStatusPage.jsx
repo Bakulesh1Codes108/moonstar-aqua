@@ -600,6 +600,18 @@ export default function OrderStatusPage() {
               {Number(order.delivery_charge) > 0 ? formatINRDecimal(order.delivery_charge) : 'FREE'}
             </span>
           </div>
+          {Number(order.gift_wrap_fee) > 0 && (
+            <div className="flex justify-between text-[#587266]">
+              <span>🎁 Gift Pack &amp; Note</span>
+              <span>{formatINRDecimal(order.gift_wrap_fee)}</span>
+            </div>
+          )}
+          {order.free_gift_included && (
+            <div className="flex justify-between rounded-xl bg-[#ECFDF5] px-3 py-1.5 text-xs font-extrabold text-[#15803D]">
+              <span>🎁 Unlocked Free Bonus</span>
+              <span>{order.free_gift_included} (FREE)</span>
+            </div>
+          )}
           <div className="flex justify-between pt-1.5 text-base font-extrabold text-[#0B3B2E]">
             <span>Total Order Amount</span>
             <span>{formatINR(order.grand_total)} /-</span>

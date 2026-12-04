@@ -45,6 +45,7 @@ db.exec(`
     care_notes TEXT DEFAULT '',
     featured INTEGER DEFAULT 0,
     is_frozen INTEGER DEFAULT 0,
+    freeze_reason TEXT DEFAULT '',
     is_best_seller INTEGER DEFAULT 0,
     offer_badge TEXT DEFAULT '',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -89,6 +90,9 @@ db.exec(`
     utr_number TEXT DEFAULT '',
     wa_verified INTEGER DEFAULT 0,
     split_payments TEXT DEFAULT '[]',
+    free_gift_included TEXT DEFAULT '',
+    gift_wrap INTEGER DEFAULT 0,
+    gift_wrap_fee REAL DEFAULT 0,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
   );
 
@@ -118,6 +122,19 @@ if (!prodCols.includes('is_best_seller')) {
 }
 if (!prodCols.includes('offer_badge')) {
   db.exec("ALTER TABLE products ADD COLUMN offer_badge TEXT DEFAULT ''");
+}
+if (!prodCols.includes('freeze_reason')) {
+  db.exec("ALTER TABLE products ADD COLUMN freeze_reason TEXT DEFAULT ''");
+}
+const ordColsAfter = db.prepare('PRAGMA table_info(orders)').all().map((c) => c.name);
+if (!ordColsAfter.includes('free_gift_included')) {
+  db.exec("ALTER TABLE orders ADD COLUMN free_gift_included TEXT DEFAULT ''");
+}
+if (!ordColsAfter.includes('gift_wrap')) {
+  db.exec('ALTER TABLE orders ADD COLUMN gift_wrap INTEGER DEFAULT 0');
+}
+if (!ordColsAfter.includes('gift_wrap_fee')) {
+  db.exec('ALTER TABLE orders ADD COLUMN gift_wrap_fee REAL DEFAULT 0');
 }
 const ordCols = db.prepare('PRAGMA table_info(orders)').all().map((c) => c.name);
 if (!ordCols.includes('wa_verified')) {

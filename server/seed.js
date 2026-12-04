@@ -38,6 +38,15 @@ export function ensureSeedData() {
     require_human_wa_before_qr: 'true',
     upi_split_threshold: '2000',
     upi_split_part_max: '1999',
+    top_promo_header_text: '',
+    store_paused: 'false',
+    pause_banner_text:
+      'Orders are paused until further notice while we upgrade our nursery & packing. You can still fill your cart & submit details — we will message you first on WhatsApp when we reopen!',
+    free_gift_threshold: '600',
+    free_gift_name: 'Free Live Aquatic Plant Cutting',
+    vip_bonus_threshold: '1500',
+    vip_bonus_name: 'Priority Insulated Packing + Bonus Floater',
+    gift_wrap_fee: '99',
   };
 
   const insertSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');

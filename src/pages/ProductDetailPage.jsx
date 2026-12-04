@@ -204,7 +204,7 @@ export default function ProductDetailPage() {
             <div className="flex items-center gap-2 text-xs font-bold">
               {product.is_frozen ? (
                 <span className="inline-flex items-center gap-1.5 text-sky-800">
-                  ❄️ Temporarily Frozen / Paused — check back soon
+                  ❄️ {product.freeze_reason || 'Orders Paused / Long-Term Frozen'}
                 </span>
               ) : product.in_stock ? (
                 <span className="inline-flex items-center gap-1.5 text-[#15803D]">

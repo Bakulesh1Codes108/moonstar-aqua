@@ -52,9 +52,10 @@ export default function ProductCard({ product }) {
         )}
 
         {product.is_frozen ? (
-          <div className="absolute inset-0 flex items-center justify-center bg-slate-900/35">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900/90 px-3 py-1 text-xs font-bold text-sky-200">
-              <Snowflake className="h-3.5 w-3.5" /> Frozen / Paused
+          <div className="absolute inset-0 flex items-center justify-center bg-slate-900/35 px-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900/90 px-3 py-1 text-center text-[11px] font-bold text-sky-200">
+              <Snowflake className="h-3.5 w-3.5 shrink-0" />
+              {product.freeze_reason || 'Orders Paused / Frozen'}
             </span>
           </div>
         ) : !product.in_stock ? (

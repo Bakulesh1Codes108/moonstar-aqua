@@ -306,6 +306,7 @@ app.post('/api/orders', (req, res) => {
     instructions = '',
     items = [],
     payment_method = 'UPI_WHATSAPP',
+    gift_wrap = false,
   } = req.body || {};
 
   if (payment_method === 'COD') {
@@ -352,7 +353,19 @@ app.post('/api/orders', (req, res) => {
   }
 
   const deliveryCharge = freeAbove > 0 && itemTotal >= freeAbove ? 0 : deliveryFeeBase;
-  const grandTotal = itemTotal + deliveryCharge;
+  const giftWrapFee = gift_wrap ? Number(settings.gift_wrap_fee || 99) : 0;
+  const grandTotal = itemTotal + deliveryCharge + giftWrapFee;
+
+  const freeGiftMin = Number(settings.free_gift_threshold || 600);
+  const vipBonusMin = Number(settings.vip_bonus_threshold || 1500);
+  const unlockedGifts = [];
+  if (freeGiftMin > 0 && itemTotal >= freeGiftMin && settings.free_gift_name) {
+    unlockedGifts.push(settings.free_gift_name);
+  }
+  if (vipBonusMin > 0 && itemTotal >= vipBonusMin && settings.vip_bonus_name) {
+    unlockedGifts.push(settings.vip_bonus_name);
+  }
+  const freeGiftStr = unlockedGifts.join(' + ');
 
   let orderNumber = generateOrderNumber();
   let shortCode = generateShortCode(8);
@@ -368,8 +381,9 @@ app.post('/api/orders', (req, res) => {
       order_number, short_code, customer_name, customer_phone,
       address_line, city, state, pincode, instructions,
       items, item_total, delivery_charge, grand_total,
-      payment_method, payment_status, order_status, wa_verified, split_payments
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'UNPAID', 'PLACED', ?, '[]')
+      payment_method, payment_status, order_status, wa_verified, split_payments,
+      free_gift_included, gift_wrap, gift_wrap_fee
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'UNPAID', 'PLACED', ?, '[]', ?, ?, ?)
   `).run(
     orderNumber,
     shortCode,
@@ -385,7 +399,10 @@ app.post('/api/orders', (req, res) => {
     deliveryCharge,
     grandTotal,
     payment_method,
-    waVerifiedInitial
+    waVerifiedInitial,
+    freeGiftStr,
+    gift_wrap ? 1 : 0,
+    giftWrapFee
   );
 
   const created = hydrateOrder(db.prepare('SELECT * FROM orders WHERE short_code = ?').get(shortCode));
@@ -569,6 +586,7 @@ app.post('/api/admin/products', checkAdminAuth, (req, res) => {
     care_notes = '',
     featured = false,
     is_frozen = false,
+    freeze_reason = '',
     is_best_seller = false,
     offer_badge = '',
   } = req.body || {};
@@ -584,9 +602,9 @@ app.post('/api/admin/products', checkAdminAuth, (req, res) => {
     .prepare(`
       INSERT INTO products (
         name, slug, category_id, price, mrp, in_stock, stock_qty,
-        images, videos, description, care_notes, featured, is_frozen, is_best_seller, offer_badge
+        images, videos, description, care_notes, featured, is_frozen, freeze_reason, is_best_seller, offer_badge
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
     .run(
       name.trim(),
@@ -602,6 +620,7 @@ app.post('/api/admin/products', checkAdminAuth, (req, res) => {
       String(care_notes).trim(),
       featured ? 1 : 0,
       is_frozen ? 1 : 0,
+      String(freeze_reason || '').trim(),
       is_best_seller ? 1 : 0,
       String(offer_badge || '').trim()
     );
@@ -631,7 +650,7 @@ app.put('/api/admin/products/:id', checkAdminAuth, (req, res) => {
     UPDATE products
     SET name = ?, slug = ?, category_id = ?, price = ?, mrp = ?, in_stock = ?,
         stock_qty = ?, images = ?, videos = ?, description = ?, care_notes = ?,
-        featured = ?, is_frozen = ?, is_best_seller = ?, offer_badge = ?
+        featured = ?, is_frozen = ?, freeze_reason = ?, is_best_seller = ?, offer_badge = ?
     WHERE id = ?
   `).run(
     b.name !== undefined ? String(b.name).trim() : existing.name,
@@ -647,6 +666,7 @@ app.put('/api/admin/products/:id', checkAdminAuth, (req, res) => {
     b.care_notes !== undefined ? String(b.care_notes).trim() : existing.care_notes,
     b.featured !== undefined ? (b.featured ? 1 : 0) : existing.featured,
     b.is_frozen !== undefined ? (b.is_frozen ? 1 : 0) : existing.is_frozen,
+    b.freeze_reason !== undefined ? String(b.freeze_reason || '').trim() : existing.freeze_reason,
     b.is_best_seller !== undefined ? (b.is_best_seller ? 1 : 0) : existing.is_best_seller,
     b.offer_badge !== undefined ? String(b.offer_badge).trim() : existing.offer_badge,
     id

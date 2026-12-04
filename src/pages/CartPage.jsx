@@ -27,10 +27,12 @@ const VERIFIED_PHONE_KEY = 'lotus_verified_phone_v1';
 export default function CartPage() {
   const {
     settings,
+    products,
     cart,
     itemTotal,
     deliveryCharge,
     grandTotal,
+    addToCart,
     updateCartQty,
     removeFromCart,
     clearCart,
@@ -69,12 +71,20 @@ export default function CartPage() {
 
   const [instructions, setInstructions] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('UPI_WHATSAPP');
+  const [giftWrap, setGiftWrap] = useState(false);
   const [otpModalOpen, setOtpModalOpen] = useState(false);
   const [pendingSubmitAfterOtp, setPendingSubmitAfterOtp] = useState(false);
   const [verifiedPhone, setVerifiedPhone] = useState(() => localStorage.getItem(VERIFIED_PHONE_KEY) || '');
 
   const otpRequired = String(settings.otp_required_checkout || 'true') === 'true';
-  const freeAbove = Number(settings.free_delivery_above || 0);
+  const freeAbove = Number(settings.free_delivery_above || 999);
+  const freeGiftMin = Number(settings.free_gift_threshold || 600);
+  const freeGiftName = settings.free_gift_name || 'Free Live Aquatic Plant Cutting';
+  const vipBonusMin = Number(settings.vip_bonus_threshold || 1500);
+  const vipBonusName = settings.vip_bonus_name || 'Priority Insulated Packing + Bonus Floater';
+  const giftWrapFee = Number(settings.gift_wrap_fee || 99);
+  const finalGrandTotal = grandTotal + (giftWrap ? giftWrapFee : 0);
+
   const currentPhone10 = String(address.customer_phone || '').replace(/\D/g, '').slice(-10);
   const isPhoneVerified = Boolean(currentPhone10.length === 10 && verifiedPhone === currentPhone10);
   const totalSavings = cart.reduce((acc, i) => {
@@ -84,8 +94,11 @@ export default function CartPage() {
   }, 0);
   const helpWaHref = buildWhatsAppLink(
     settings.whatsapp_number || '919619001470',
-    `Hi ${settings.store_name || 'MOONSTAR AQUA'}! I need help with my cart (${formatINR(grandTotal)}) before placing my order.`
+    `Hi ${settings.store_name || 'MOONSTAR AQUA'}! I need help with my cart (${formatINR(finalGrandTotal)}) before placing my order.`
   );
+  const crossSells = products
+    .filter((p) => p.in_stock && !p.is_frozen && !cart.some((c) => c.productId === p.id))
+    .slice(0, 3);
 
   const handleField = (field, value) => {
     setAddress((prev) => {
@@ -105,6 +118,7 @@ export default function CartPage() {
           ...address,
           instructions,
           payment_method: paymentMethod,
+          gift_wrap: giftWrap,
           items: cart.map((i) => ({ productId: i.productId, qty: i.qty })),
         }),
       });
@@ -378,11 +392,11 @@ export default function CartPage() {
             </div>
           </div>
 
-          {/* Order Instructions */}
-          <div className="rounded-2xl border border-[#DCE7E1] bg-white p-5 shadow-xs space-y-2.5">
+          {/* Order Instructions & Gift Wrap */}
+          <div className="rounded-2xl border border-[#DCE7E1] bg-white p-5 shadow-xs space-y-3">
             <div className="flex items-center gap-2">
               <FileText className="h-4 w-4 text-[#0D5C46]" />
-              <h2 className="text-sm font-extrabold text-[#11221B]">Order Instructions (Optional)</h2>
+              <h2 className="text-sm font-extrabold text-[#11221B]">Order Instructions &amp; Gifting</h2>
             </div>
             <input
               type="text"
@@ -391,11 +405,98 @@ export default function CartPage() {
               placeholder="e.g., Call before delivery, pack extra wet moss..."
               className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3.5 py-2.5 text-sm text-[#11221B] focus:border-[#0D5C46] focus:outline-none"
             />
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#E5ECE8] bg-[#FAFDFB] p-3 text-xs">
+              <input
+                type="checkbox"
+                checked={giftWrap}
+                onChange={(e) => setGiftWrap(e.target.checked)}
+                className="mt-0.5 accent-[#0D5C46]"
+              />
+              <span className="text-[#2E4A3E]">
+                <strong>🎁 Sending this as a gift?</strong> Add eco gift-pack + handwritten note (+{formatINR(giftWrapFee)})
+                and hide prices inside the parcel.
+              </span>
+            </label>
           </div>
+
+          {/* 1-Click Cross-Sells (inspired by anubias.in) */}
+          {crossSells.length > 0 && (
+            <div className="rounded-2xl border border-[#DCE7E1] bg-white p-5 shadow-xs space-y-3">
+              <h2 className="text-sm font-extrabold text-[#0B3B2E]">Often Added to Planted Tanks</h2>
+              <div className="grid gap-2.5 sm:grid-cols-3">
+                {crossSells.map((p) => (
+                  <div
+                    key={p.id}
+                    className="flex flex-col justify-between rounded-xl border border-[#E5ECE8] bg-[#FAFDFB] p-3 text-xs"
+                  >
+                    <p className="font-bold text-[#11221B] line-clamp-2">{p.name}</p>
+                    <div className="mt-2 flex items-center justify-between">
+                      <span className="font-extrabold text-[#0B3B2E]">
+                        {formatINR(p.effective_price ?? p.price)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => addToCart(p, 1)}
+                        className="rounded-lg border border-[#0D5C46] bg-[#EFF7F3] px-2.5 py-1 text-[11px] font-extrabold text-[#0D5C46] hover:bg-[#0D5C46] hover:text-white"
+                      >
+                        + Add
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Right Column: Payment Options + Totals + Place Order */}
+        {/* Right Column: Rewards Progress + Payment Options + Totals + Place Order */}
         <div className="space-y-5 lg:col-span-5">
+          {/* 3-Tier Gamified Rewards Bar (inspired by anubias.in) */}
+          <div className="rounded-2xl border border-[#CBE0D5] bg-gradient-to-br from-[#F2F8F5] to-white p-4 shadow-xs space-y-3">
+            <div className="flex items-center justify-between text-xs font-extrabold text-[#0B3B2E]">
+              <span>🎁 Unlock Free Gifts &amp; Shipping</span>
+              <span>{formatINR(itemTotal)}</span>
+            </div>
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#DCE7E1]">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#0D5C46] to-[#16A34A] transition-all duration-300"
+                style={{
+                  width: `${Math.min(100, Math.round((itemTotal / Math.max(1, vipBonusMin)) * 100))}%`,
+                }}
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 text-[10px] font-bold">
+              <div
+                className={`rounded-lg p-1.5 text-center ${
+                  itemTotal >= freeGiftMin ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-white text-[#5A7569]'
+                }`}
+              >
+                {itemTotal >= freeGiftMin ? '✓ ' : `Add ${formatINR(freeGiftMin - itemTotal)} `}
+                {freeGiftName}
+              </div>
+              <div
+                className={`rounded-lg p-1.5 text-center ${
+                  freeAbove > 0 && itemTotal >= freeAbove
+                    ? 'bg-[#DCFCE7] text-[#15803D]'
+                    : 'bg-white text-[#5A7569]'
+                }`}
+              >
+                {freeAbove > 0 && itemTotal >= freeAbove
+                  ? '✓ Free Shipping!'
+                  : `Add ${formatINR(Math.max(0, freeAbove - itemTotal))} Free Ship`}
+              </div>
+              <div
+                className={`rounded-lg p-1.5 text-center ${
+                  itemTotal >= vipBonusMin ? 'bg-[#FEF3C7] text-[#B45309]' : 'bg-white text-[#5A7569]'
+                }`}
+              >
+                {itemTotal >= vipBonusMin
+                  ? `✓ ${vipBonusName}`
+                  : `Add ${formatINR(vipBonusMin - itemTotal)} VIP Pack`}
+              </div>
+            </div>
+          </div>
+
           <div className="rounded-2xl border border-[#DCE7E1] bg-white p-5 shadow-xs space-y-4 sticky top-24">
             <h2 className="text-sm font-extrabold text-[#11221B]">Choose Payment &amp; Order Flow</h2>
 
@@ -480,9 +581,15 @@ export default function CartPage() {
                   Add {formatINR(freeAbove - itemTotal)} more for FREE delivery!
                 </p>
               )}
+              {giftWrap && (
+                <div className="flex justify-between text-[#4A6559]">
+                  <span>Gift Pack &amp; Handwritten Note</span>
+                  <span className="font-bold text-[#11221B]">{formatINR(giftWrapFee)}</span>
+                </div>
+              )}
               <div className="flex justify-between border-t border-[#EFF4F1] pt-2.5 text-base font-extrabold text-[#0B3B2E]">
                 <span>Grand Total</span>
-                <span>{formatINR(grandTotal)}</span>
+                <span>{formatINR(finalGrandTotal)}</span>
               </div>
             </div>
 
@@ -491,7 +598,7 @@ export default function CartPage() {
               disabled={submitting}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B3B2E] py-3.5 text-sm font-extrabold text-white shadow-md transition hover:bg-[#0F513E] disabled:opacity-60"
             >
-              {submitting ? 'Placing Order...' : `Place Order • ${formatINR(grandTotal)}`}
+              {submitting ? 'Placing Order...' : `Place Order • ${formatINR(finalGrandTotal)}`}
               <ArrowRight className="h-4 w-4" />
             </button>
 

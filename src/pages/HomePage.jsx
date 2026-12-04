@@ -183,26 +183,16 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 lg:col-span-5 lg:justify-end">
-              <div className="flex items-center gap-2.5 rounded-2xl border border-white/20 bg-black/45 px-4 py-2.5 backdrop-blur-md shadow-lg">
-                <button
-                  type="button"
-                  onClick={toggleHeroVideo}
-                  aria-label={videoPlaying ? 'Pause aquascape video' : 'Play aquascape video'}
-                  className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/15 text-white hover:bg-white/25"
-                >
-                  {videoPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-                </button>
-                <div className="text-xs">
-                  <p className="font-bold text-white">Live Aquascape Showcase</p>
-                  <Link
-                    to="/order-status/tcupUItf"
-                    className="font-bold text-[#7EE2B8] underline hover:text-white"
-                  >
-                    View Demo Receipt &amp; UPI Pay →
-                  </Link>
-                </div>
-              </div>
+            <div className="flex items-end justify-end lg:col-span-5">
+              <button
+                type="button"
+                onClick={toggleHeroVideo}
+                aria-label={videoPlaying ? 'Pause aquascape video' : 'Play aquascape video'}
+                title={videoPlaying ? 'Pause video' : 'Play video'}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-black/40 text-white/90 backdrop-blur-md transition hover:bg-black/65 hover:text-white"
+              >
+                {videoPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+              </button>
             </div>
           </div>
         </div>

@@ -30,6 +30,9 @@ export default function Navbar() {
   const topPromo = activePromotions && activePromotions[0];
   const freeAbove = Number(settings.free_delivery_above || 999);
   const delFee = Number(settings.delivery_charge || 190);
+  const storePaused = String(settings.store_paused || 'false') === 'true';
+  const pauseBannerText = settings.pause_banner_text || '';
+  const customTopHeader = String(settings.top_promo_header_text || '').trim();
 
   const handleCategoryNav = (slug) => {
     setDrawerOpen(false);
@@ -50,18 +53,29 @@ export default function Navbar() {
         Skip to content
       </a>
       <header className="sticky top-0 z-40 border-b border-[#E3ECE7] bg-white/95 backdrop-blur-md">
-        {/* Top Dual Indian Offer & Shipping Bar (inspired by anubias.in) */}
+        {storePaused && pauseBannerText && (
+          <div className="bg-[#FEF3C7] border-b border-[#FDE68A] px-3 py-1.5 text-center text-[11px] font-extrabold text-[#78350F]">
+            ⏸️ {pauseBannerText}
+          </div>
+        )}
+        {/* Top Offer & Shipping Bar (customizable in Admin) */}
         <div className="bg-[#0B3B2E] px-3 py-1.5 text-center text-[11px] font-bold text-[#ECFDF5]">
-          {topPromo ? (
-            <span>
-              🎉 <span className="text-[#FBBF24]">{topPromo.title}</span>
-              {Number(topPromo.discount_percent) > 0 ? ` — Extra ${topPromo.discount_percent}% OFF` : ''} •{' '}
-            </span>
-          ) : null}
-          <span>
-            Live Plants Grown Fresh • Shipping ₹{delFee} across India
-            {freeAbove > 0 ? `, FREE from ₹${freeAbove}` : ''} • Prepaid Live-Arrival Guarantee
-          </span>
+          {customTopHeader ? (
+            <span>{customTopHeader}</span>
+          ) : (
+            <>
+              {topPromo ? (
+                <span>
+                  🎉 <span className="text-[#FBBF24]">{topPromo.title}</span>
+                  {Number(topPromo.discount_percent) > 0 ? ` — Extra ${topPromo.discount_percent}% OFF` : ''} •{' '}
+                </span>
+              ) : null}
+              <span>
+                Live Plants Grown Fresh • Shipping ₹{delFee} across India
+                {freeAbove > 0 ? `, FREE from ₹${freeAbove}` : ''} • Prepaid Live-Arrival Guarantee
+              </span>
+            </>
+          )}
         </div>
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           {/* Left: Mobile Menu + Brand */}

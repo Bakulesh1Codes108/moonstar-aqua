@@ -51,6 +51,7 @@ const EMPTY_FORM = {
   care_notes: '',
   featured: false,
   is_frozen: false,
+  freeze_reason: '',
   is_best_seller: false,
   offer_badge: '',
 };
@@ -201,6 +202,7 @@ export default function AdminPage() {
       care_notes: p.care_notes || '',
       featured: Boolean(p.featured),
       is_frozen: Boolean(p.is_frozen),
+      freeze_reason: p.freeze_reason || '',
       is_best_seller: Boolean(p.is_best_seller),
       offer_badge: p.offer_badge || '',
     });
@@ -1323,6 +1325,107 @@ export default function AdminPage() {
             Prepaid-Only Store Policy Active (Cash on Delivery removed to protect live aquatic plants).
           </div>
 
+          {/* Customizable Store Headers & Operational Pause Banner (anubias.in style) */}
+          <div className="rounded-2xl border border-[#DCE7E1] bg-[#FAFDFB] p-4 space-y-3">
+            <h3 className="text-sm font-extrabold text-[#0B3B2E]">
+              Customizable Store Headers &amp; Order Pause Banner
+            </h3>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#355246]">
+                Custom Top Announcement Header (Optional — leave blank for auto active offer + shipping text)
+              </label>
+              <input
+                type="text"
+                value={adminSettings.top_promo_header_text || ''}
+                onChange={(e) =>
+                  setAdminSettings({ ...adminSettings, top_promo_header_text: e.target.value })
+                }
+                placeholder="e.g. 🌱 Monsoon Sale Live! Free Shipping above ₹999 across India"
+                className="w-full rounded-xl border border-[#D4E2DA] bg-white px-3.5 py-2 text-sm"
+              />
+            </div>
+
+            <label className="flex items-center gap-2 text-xs font-bold text-[#92400E]">
+              <input
+                type="checkbox"
+                checked={String(adminSettings.store_paused || 'false') === 'true'}
+                onChange={(e) =>
+                  setAdminSettings({
+                    ...adminSettings,
+                    store_paused: e.target.checked ? 'true' : 'false',
+                  })
+                }
+                className="accent-[#D97706]"
+              />
+              Show Store "Orders Are Paused" Top Header Banner
+            </label>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#355246]">Pause Header Message</label>
+              <textarea
+                rows={2}
+                value={adminSettings.pause_banner_text || ''}
+                onChange={(e) => setAdminSettings({ ...adminSettings, pause_banner_text: e.target.value })}
+                className="w-full rounded-xl border border-[#D4E2DA] bg-white px-3.5 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          {/* Free Gifts & 3-Tier Cart Rewards Settings */}
+          <div className="rounded-2xl border border-[#CBE0D5] bg-[#EFF7F3] p-4 space-y-3">
+            <h3 className="text-sm font-extrabold text-[#0B3B2E]">
+              Free Gifts &amp; "Spend More to Unlock" Cart Rewards
+            </h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">Free Plant Gift Threshold (₹)</label>
+                <input
+                  type="number"
+                  value={adminSettings.free_gift_threshold || '600'}
+                  onChange={(e) => setAdminSettings({ ...adminSettings, free_gift_threshold: e.target.value })}
+                  className="w-full rounded-xl border border-[#CBE0D5] bg-white px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">Free Gift Name</label>
+                <input
+                  type="text"
+                  value={adminSettings.free_gift_name || ''}
+                  onChange={(e) => setAdminSettings({ ...adminSettings, free_gift_name: e.target.value })}
+                  className="w-full rounded-xl border border-[#CBE0D5] bg-white px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">VIP Bonus Threshold (₹)</label>
+                <input
+                  type="number"
+                  value={adminSettings.vip_bonus_threshold || '1500'}
+                  onChange={(e) => setAdminSettings({ ...adminSettings, vip_bonus_threshold: e.target.value })}
+                  className="w-full rounded-xl border border-[#CBE0D5] bg-white px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">VIP Bonus Name</label>
+                <input
+                  type="text"
+                  value={adminSettings.vip_bonus_name || ''}
+                  onChange={(e) => setAdminSettings({ ...adminSettings, vip_bonus_name: e.target.value })}
+                  className="w-full rounded-xl border border-[#CBE0D5] bg-white px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">Gift Wrap Add-On Fee (₹)</label>
+                <input
+                  type="number"
+                  value={adminSettings.gift_wrap_fee || '99'}
+                  onChange={(e) => setAdminSettings({ ...adminSettings, gift_wrap_fee: e.target.value })}
+                  className="w-full rounded-xl border border-[#CBE0D5] bg-white px-3.5 py-2 text-sm"
+                />
+              </div>
+            </div>
+          </div>
+
           {/* Phone OTP Verification Settings */}
           <div className="rounded-2xl border border-[#DCE7E1] bg-[#F7FAF8] p-4 space-y-3">
             <h3 className="text-sm font-extrabold text-[#0B3B2E]">Phone OTP Verification Settings</h3>
@@ -1764,7 +1867,7 @@ export default function AdminPage() {
                     onChange={(e) => setForm({ ...form, is_frozen: e.target.checked })}
                     className="accent-sky-700"
                   />
-                  Freeze / Pause Temporarily
+                  Freeze / Pause Long-Term
                 </label>
 
                 <label className="flex items-center gap-2 text-xs font-bold text-[#11221B]">
@@ -1777,6 +1880,21 @@ export default function AdminPage() {
                   Featured Item
                 </label>
               </div>
+
+              {form.is_frozen && (
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-sky-900">
+                    Freeze / Pause Message Shown on Product Card
+                  </label>
+                  <input
+                    type="text"
+                    value={form.freeze_reason}
+                    onChange={(e) => setForm({ ...form, freeze_reason: e.target.value })}
+                    placeholder="e.g. Orders Paused — Propagating until next month"
+                    className="w-full rounded-xl border border-sky-200 bg-sky-50/50 px-3.5 py-2 text-sm text-sky-950"
+                  />
+                </div>
+              )}
 
               <div className="flex justify-end gap-2 pt-3 border-t border-[#E5ECE8]">
                 <button
