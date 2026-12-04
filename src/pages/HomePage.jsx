@@ -13,16 +13,45 @@ import {
   Play,
   Pause,
   FileText,
+  SlidersHorizontal,
+  ChevronDown,
+  Star,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/ProductCard';
 import { buildWhatsAppLink, formatINR } from '../utils/whatsapp';
+
+const HOMEPAGE_FAQS = [
+  {
+    q: 'Do you offer Same-Day Delivery in Mumbai?',
+    a: 'Yes! For Mumbai orders, choose "Mumbai Same-Day Delivery (Porter)" at checkout and message us on WhatsApp (9619001470). Delivery charges are borne at actuals via Porter/local courier.',
+  },
+  {
+    q: 'When do you dispatch PAN-India orders?',
+    a: 'To protect live plants from sitting in courier hubs over Sunday, we dispatch PAN-India air parcels on Monday, Tuesday, Wednesday, Thursday & Saturday.',
+  },
+  {
+    q: 'Are these plants suitable for Low-Tech tanks without CO₂?',
+    a: 'Yes! Use our Light & Difficulty filter above to pick "Easy" and "Low Light" plants—most of our Anubias, Cryptocoryne, Floating Plants, and Bowl Lotus thrive without CO₂ injection.',
+  },
+  {
+    q: 'What if a plant arrives damaged in transit?',
+    a: 'We offer a 100% Live-Arrival Guarantee: record 1 continuous unboxing video and send it on WhatsApp (9619001470) within 12 hours of delivery for a free replacement or store credit.',
+  },
+  {
+    q: 'Why can I split UPI payments above ₹2,000?',
+    a: 'Some banks and UPI apps cap single transactions for new accounts or wallets above ₹2,000. Our UPI Split Pay lets you pay comfortably in smaller parts with separate UTR tracking.',
+  },
+];
 
 export default function HomePage() {
   const { settings, categories, products, activePromotions, loading, cartCount, itemTotal } = useStore();
   const [selectedCat, setSelectedCat] = useState('all');
   const [sortBy, setSortBy] = useState('featured');
   const [inStockOnly, setInStockOnly] = useState(false);
+  const [lightFilter, setLightFilter] = useState('ALL');
+  const [difficultyFilter, setDifficultyFilter] = useState('ALL');
+  const [openFaq, setOpenFaq] = useState(0);
   const [catModalOpen, setCatModalOpen] = useState(false);
   const [videoPlaying, setVideoPlaying] = useState(true);
   const videoRef = useRef(null);
@@ -54,7 +83,12 @@ export default function HomePage() {
   );
 
   const sortedProducts = useMemo(() => {
-    const base = inStockOnly ? products.filter((p) => p.in_stock && !p.is_frozen) : [...products];
+    const base = products.filter((p) => {
+      if (inStockOnly && (!p.in_stock || p.is_frozen)) return false;
+      if (lightFilter !== 'ALL' && (p.light_level || 'Low') !== lightFilter) return false;
+      if (difficultyFilter !== 'ALL' && (p.difficulty || 'Easy') !== difficultyFilter) return false;
+      return true;
+    });
     if (sortBy === 'price_asc') {
       return [...base].sort((a, b) => Number(a.effective_price ?? a.price) - Number(b.effective_price ?? b.price));
     }
@@ -62,7 +96,7 @@ export default function HomePage() {
       return [...base].sort((a, b) => Number(b.effective_price ?? b.price) - Number(a.effective_price ?? a.price));
     }
     return base;
-  }, [products, sortBy, inStockOnly]);
+  }, [products, sortBy, inStockOnly, lightFilter, difficultyFilter]);
 
   const bestSellers = useMemo(
     () => sortedProducts.filter((p) => p.is_best_seller && !p.is_frozen).slice(0, 4),
@@ -198,8 +232,50 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Sticky Category Filter Bar */}
-      <div id="catalog" className="sticky top-[65px] z-30 mt-6 border-y border-[#E2EBE6] bg-[#F6F8F6]/95 backdrop-blur-md">
+      {/* Tropical Zone-inspired Glassy Trust & Proof Strip */}
+      <section className="mx-auto mt-4 max-w-7xl px-4 sm:px-6">
+        <div className="grid grid-cols-2 gap-3 rounded-2xl glass-card p-3.5 sm:grid-cols-4">
+          <div className="flex items-center gap-2.5 text-xs">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0D5C46]/10 text-base">
+              🌿
+            </span>
+            <div>
+              <p className="font-extrabold text-[#0B3B2E]">10,000+ Plants</p>
+              <p className="text-[11px] text-[#587266]">Shipped safely in India</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5 text-xs">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-[#D97706]">
+              <Star className="h-4 w-4 fill-[#F59E0B]" />
+            </span>
+            <div>
+              <p className="font-extrabold text-[#0B3B2E]">4.8 / 5 Rating</p>
+              <p className="text-[11px] text-[#587266]">Algae-free nursery stock</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5 text-xs">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-800">
+              <Truck className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="font-extrabold text-[#0B3B2E]">Mumbai Same-Day</p>
+              <p className="text-[11px] text-[#587266]">Porter &amp; PAN-India Air</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5 text-xs">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-[#15803D]">
+              <ShieldCheck className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="font-extrabold text-[#0B3B2E]">Live Arrival</p>
+              <p className="text-[11px] text-[#587266]">12h unboxing guarantee</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Sticky Glassy Category Filter Bar */}
+      <div id="catalog" className="sticky top-[88px] z-30 mt-5 glass-header">
         <div className="mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto px-4 py-3 sm:px-6 no-scrollbar">
           <button
             onClick={() => setSelectedCat('all')}
@@ -230,10 +306,14 @@ export default function HomePage() {
 
       {/* Product Catalog Sections */}
       <div className="mx-auto max-w-7xl px-4 pt-5 sm:px-6">
-        {/* Quick Filter / Sort / Share Full Catalog Bar */}
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2EBE6] bg-white px-4 py-3 shadow-xs">
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-[#1E3A2F]">
+        {/* Glassy Filter / Light & Difficulty Facets / Sort / Share Full Catalog Bar */}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl glass-panel px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1 text-xs font-extrabold text-[#0B3B2E]">
+              <SlidersHorizontal className="h-3.5 w-3.5" /> Filter:
+            </span>
+
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/70 bg-white/70 px-3 py-1.5 text-xs font-bold text-[#1E3A2F]">
               <input
                 type="checkbox"
                 checked={inStockOnly}
@@ -244,10 +324,34 @@ export default function HomePage() {
             </label>
 
             <select
+              aria-label="Filter by Light"
+              value={lightFilter}
+              onChange={(e) => setLightFilter(e.target.value)}
+              className="rounded-xl border border-white/70 bg-white/75 px-3 py-1.5 text-xs font-bold text-[#11221B]"
+            >
+              <option value="ALL">Light: All</option>
+              <option value="Low">Low Light</option>
+              <option value="Medium">Medium Light</option>
+              <option value="High">High Light</option>
+            </select>
+
+            <select
+              aria-label="Filter by Difficulty"
+              value={difficultyFilter}
+              onChange={(e) => setDifficultyFilter(e.target.value)}
+              className="rounded-xl border border-white/70 bg-white/75 px-3 py-1.5 text-xs font-bold text-[#11221B]"
+            >
+              <option value="ALL">Difficulty: All</option>
+              <option value="Easy">Easy (Beginners)</option>
+              <option value="Medium">Medium</option>
+              <option value="Advanced">Advanced</option>
+            </select>
+
+            <select
               aria-label="Sort products"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3 py-1.5 text-xs font-bold text-[#11221B]"
+              className="rounded-xl border border-white/70 bg-white/75 px-3 py-1.5 text-xs font-bold text-[#11221B]"
             >
               <option value="featured">Sort: Featured</option>
               <option value="price_asc">Price: Low to High</option>
@@ -257,7 +361,7 @@ export default function HomePage() {
 
           <Link
             to="/catalog"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBE0D5] bg-[#EFF7F3] px-3.5 py-1.5 text-xs font-extrabold text-[#0D5C46] hover:bg-[#0D5C46] hover:text-white transition"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBE0D5] bg-[#EFF7F3]/90 px-3.5 py-1.5 text-xs font-extrabold text-[#0D5C46] hover:bg-[#0D5C46] hover:text-white transition"
           >
             <FileText className="h-3.5 w-3.5" />
             Full Price List / Send Catalog
@@ -366,6 +470,37 @@ export default function HomePage() {
             ))}
           </div>
         )}
+
+        {/* Tropical Zone-inspired Aquascaping & Shipping FAQ Accordion */}
+        <section className="mt-14 rounded-3xl glass-card p-6 sm:p-8">
+          <h2 className="font-display text-xl font-bold text-[#0B3B2E] sm:text-2xl">
+            Aquascaping &amp; Live-Plant Delivery FAQs
+          </h2>
+          <p className="mt-1 text-xs text-[#587266]">
+            Everything hobbyists ask before ordering live plants across Mumbai &amp; India
+          </p>
+
+          <div className="mt-4 divide-y divide-[#DCE7E1]">
+            {HOMEPAGE_FAQS.map((item, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div key={idx} className="py-3">
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+                    className="flex w-full items-center justify-between gap-3 text-left text-sm font-bold text-[#0B3B2E]"
+                  >
+                    <span>{item.q}</span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+                  {isOpen && <p className="mt-2 text-xs leading-relaxed text-[#436053]">{item.a}</p>}
+                </div>
+              );
+            })}
+          </div>
+        </section>
       </div>
 
       {/* Floating "All Categories" Pill + Floating Cart Bar */}

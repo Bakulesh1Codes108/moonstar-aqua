@@ -71,6 +71,7 @@ export default function CartPage() {
 
   const [instructions, setInstructions] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('UPI_WHATSAPP');
+  const [shippingMethod, setShippingMethod] = useState('PAN_INDIA_AIR');
   const [giftWrap, setGiftWrap] = useState(false);
   const [otpModalOpen, setOtpModalOpen] = useState(false);
   const [pendingSubmitAfterOtp, setPendingSubmitAfterOtp] = useState(false);
@@ -83,7 +84,8 @@ export default function CartPage() {
   const vipBonusMin = Number(settings.vip_bonus_threshold || 1500);
   const vipBonusName = settings.vip_bonus_name || 'Priority Insulated Packing + Bonus Floater';
   const giftWrapFee = Number(settings.gift_wrap_fee || 99);
-  const finalGrandTotal = grandTotal + (giftWrap ? giftWrapFee : 0);
+  const effectiveDeliveryCharge = shippingMethod === 'MUMBAI_PORTER' ? 0 : deliveryCharge;
+  const finalGrandTotal = itemTotal + effectiveDeliveryCharge + (giftWrap ? giftWrapFee : 0);
 
   const currentPhone10 = String(address.customer_phone || '').replace(/\D/g, '').slice(-10);
   const isPhoneVerified = Boolean(currentPhone10.length === 10 && verifiedPhone === currentPhone10);
@@ -118,6 +120,7 @@ export default function CartPage() {
           ...address,
           instructions,
           payment_method: paymentMethod,
+          shipping_method: shippingMethod,
           gift_wrap: giftWrap,
           items: cart.map((i) => ({ productId: i.productId, qty: i.qty })),
         }),
@@ -497,8 +500,64 @@ export default function CartPage() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[#DCE7E1] bg-white p-5 shadow-xs space-y-4 sticky top-24">
-            <h2 className="text-sm font-extrabold text-[#11221B]">Choose Payment &amp; Order Flow</h2>
+          <div className="rounded-2xl glass-card p-5 space-y-4 sticky top-24">
+            <h2 className="text-sm font-extrabold text-[#11221B]">Delivery Speed &amp; Payment Flow</h2>
+
+            {/* Tropical Zone-inspired Shipping Selector (PAN India Air vs Mumbai Porter) */}
+            <div className="space-y-2">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#0D5C46]">
+                1. Delivery Method
+              </p>
+              <label
+                className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-xs transition ${
+                  shippingMethod === 'PAN_INDIA_AIR'
+                    ? 'border-[#0D5C46] bg-[#EFF7F3]'
+                    : 'border-[#DCE7E1] bg-white/70'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="shippingMethod"
+                  checked={shippingMethod === 'PAN_INDIA_AIR'}
+                  onChange={() => setShippingMethod('PAN_INDIA_AIR')}
+                  className="mt-0.5 accent-[#0D5C46]"
+                />
+                <div className="flex-1">
+                  <p className="font-extrabold text-[#0B3B2E]">
+                    PAN-India Express Air ({deliveryCharge === 0 ? 'FREE' : formatINR(deliveryCharge)})
+                  </p>
+                  <p className="text-[11px] text-[#587266]">
+                    Dispatched Mon/Tue/Wed/Thu/Sat (skips Sunday transit holds).
+                  </p>
+                </div>
+              </label>
+
+              <label
+                className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-xs transition ${
+                  shippingMethod === 'MUMBAI_PORTER'
+                    ? 'border-[#0D5C46] bg-[#EFF7F3]'
+                    : 'border-[#DCE7E1] bg-white/70'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="shippingMethod"
+                  checked={shippingMethod === 'MUMBAI_PORTER'}
+                  onChange={() => setShippingMethod('MUMBAI_PORTER')}
+                  className="mt-0.5 accent-[#0D5C46]"
+                />
+                <div className="flex-1">
+                  <p className="font-extrabold text-[#0B3B2E]">Mumbai Same-Day Delivery (Porter)</p>
+                  <p className="text-[11px] text-[#587266]">
+                    Same-day delivery within Mumbai. Porter fee borne at actuals via WhatsApp.
+                  </p>
+                </div>
+              </label>
+            </div>
+
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#0D5C46] pt-1">
+              2. Payment Method
+            </p>
 
             <div className="space-y-2.5">
               <label
@@ -570,13 +629,15 @@ export default function CartPage() {
               </div>
               <div className="flex justify-between text-[#4A6559]">
                 <span>Delivery Charge</span>
-                {deliveryCharge === 0 ? (
+                {shippingMethod === 'MUMBAI_PORTER' ? (
+                  <span className="font-extrabold text-[#0D5C46]">Porter (At actuals)</span>
+                ) : effectiveDeliveryCharge === 0 ? (
                   <span className="font-extrabold text-[#15803D]">FREE</span>
                 ) : (
-                  <span className="font-bold text-[#11221B]">{formatINR(deliveryCharge)}</span>
+                  <span className="font-bold text-[#11221B]">{formatINR(effectiveDeliveryCharge)}</span>
                 )}
               </div>
-              {freeAbove > 0 && deliveryCharge > 0 && (
+              {freeAbove > 0 && effectiveDeliveryCharge > 0 && (
                 <p className="rounded-lg bg-[#FFFBEB] px-2.5 py-1.5 text-[11px] font-semibold text-[#B45309]">
                   Add {formatINR(freeAbove - itemTotal)} more for FREE delivery!
                 </p>

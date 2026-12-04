@@ -49,7 +49,7 @@ export default function LiveBuyerToast() {
       aria-label="Recent customer activity"
       className="print:hidden fixed bottom-20 right-4 z-30 max-w-xs sm:bottom-5 sm:right-5"
     >
-      <div className="flex items-start gap-3 rounded-2xl border border-[#CBE0D5] bg-white/95 p-3.5 shadow-xl backdrop-blur-md">
+      <div className="flex items-start gap-3 rounded-2xl glass-card p-3.5 shadow-xl">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0B3B2E] text-white">
           <ShoppingBag className="h-4 w-4 text-[#FBBF24]" />
         </div>

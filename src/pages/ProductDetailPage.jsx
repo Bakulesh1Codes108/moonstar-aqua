@@ -126,7 +126,7 @@ export default function ProductDetailPage() {
         Back
       </button>
 
-      <div className="grid gap-8 rounded-3xl border border-[#DCE7E1] bg-white p-5 shadow-sm lg:grid-cols-12 lg:p-8">
+      <div className="grid gap-8 rounded-3xl glass-card p-5 lg:grid-cols-12 lg:p-8">
         {/* Image & Video Gallery */}
         <div className="space-y-3 lg:col-span-6">
           <div className="relative aspect-square overflow-hidden rounded-2xl bg-[#EFF5F1]">
@@ -251,6 +251,26 @@ export default function ProductDetailPage() {
                 1) Record 1 continuous unboxing video • 2) WhatsApp us within 12 hrs at{' '}
                 <strong>{settings.phone_number || '9619001470'}</strong> • 3) Get free replacement or store credit.
               </p>
+            </div>
+
+            {/* Tropical Zone-style Aquascaping Specs Matrix */}
+            <div className="grid grid-cols-2 gap-2 rounded-2xl border border-white/70 bg-white/70 p-3 text-xs sm:grid-cols-4">
+              <div className="rounded-xl bg-[#EFF7F3] p-2 text-center">
+                <p className="text-[10px] font-bold uppercase text-[#5A7569]">Difficulty</p>
+                <p className="mt-0.5 font-extrabold text-[#0B3B2E]">{product.difficulty || 'Easy'}</p>
+              </div>
+              <div className="rounded-xl bg-sky-50 p-2 text-center">
+                <p className="text-[10px] font-bold uppercase text-sky-800">Light</p>
+                <p className="mt-0.5 font-extrabold text-sky-950">{product.light_level || 'Low'}</p>
+              </div>
+              <div className="rounded-xl bg-emerald-50 p-2 text-center">
+                <p className="text-[10px] font-bold uppercase text-emerald-800">CO₂</p>
+                <p className="mt-0.5 font-extrabold text-emerald-950">{product.co2_level || 'Low'}</p>
+              </div>
+              <div className="rounded-xl bg-amber-50 p-2 text-center">
+                <p className="text-[10px] font-bold uppercase text-amber-800">Placement</p>
+                <p className="mt-0.5 font-extrabold text-amber-950">{product.placement || 'Midground'}</p>
+              </div>
             </div>
 
             {product.description && (

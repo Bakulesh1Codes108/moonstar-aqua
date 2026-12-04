@@ -313,6 +313,12 @@ export function ensureSeedData() {
     `).run();
   }
 
+  // Assign realistic Tropical Zone-style aquascaping specs to seeded products if placement is default
+  db.prepare("UPDATE products SET light_level = 'High', co2_level = 'Low', difficulty = 'Easy', placement = 'Outdoor / Pond' WHERE name IN ('Water Primrose', 'Water Snowflakes White', 'Water Snowflake (Nymphoides hydrophylla)', 'Pink Miniature Bowl Lotus Tuber (Pre-Sprouted)')").run();
+  db.prepare("UPDATE products SET light_level = 'Low', co2_level = 'Low', difficulty = 'Easy', placement = 'Floating' WHERE name LIKE '%Floater%'").run();
+  db.prepare("UPDATE products SET light_level = 'Medium', co2_level = 'Low', difficulty = 'Medium', placement = 'Background' WHERE name LIKE '%Rotala%'").run();
+  db.prepare("UPDATE products SET light_level = 'Low', co2_level = 'Low', difficulty = 'Easy', placement = 'Foreground' WHERE name LIKE '%Anubias%' OR name LIKE '%Cryptocoryne%'").run();
+
   // Seed default scheduled promotions (Best Seller Push & Festival Offer template)
   const promoCount = db.prepare('SELECT COUNT(*) as cnt FROM promotions').get().cnt;
   if (promoCount === 0) {

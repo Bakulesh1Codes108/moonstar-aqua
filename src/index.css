@@ -3,6 +3,12 @@
 @layer base {
   body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-attachment: fixed;
+    background-image:
+      radial-gradient(circle at 12% 8%, rgba(16, 185, 129, 0.14), transparent 36%),
+      radial-gradient(circle at 88% 16%, rgba(14, 165, 233, 0.12), transparent 38%),
+      radial-gradient(circle at 50% 85%, rgba(20, 184, 166, 0.10), transparent 45%),
+      linear-gradient(135deg, #E8F4F0 0%, #F3FAF8 50%, #E5F0F5 100%);
   }
 
   .font-display {
@@ -17,6 +23,30 @@
     outline: 2px solid #0D5C46;
     outline-offset: 2px;
   }
+}
+
+/* Reusable Aqua Glassmorphism Surfaces */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 8px 32px rgba(11, 59, 46, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(16px) saturate(155%);
+  -webkit-backdrop-filter: blur(16px) saturate(155%);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow: 0 8px 26px rgba(11, 59, 46, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.glass-header {
+  background: rgba(255, 255, 255, 0.74);
+  backdrop-filter: blur(20px) saturate(175%);
+  -webkit-backdrop-filter: blur(20px) saturate(175%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.65);
 }
 
 /* Custom subtle scrollbars for horizontal category pills */
@@ -35,5 +65,6 @@
   }
   body {
     background: #ffffff !important;
+    background-image: none !important;
   }
 }

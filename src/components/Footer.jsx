@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Phone, Mail, MapPin, MessageCircle, ShieldCheck } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import MoonstarLogo from './MoonstarLogo';
 import { buildWhatsAppLink } from '../utils/whatsapp';
 
 export default function Footer() {
@@ -17,7 +18,7 @@ export default function Footer() {
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
         <div className="space-y-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-xl">🌙</div>
+            <MoonstarLogo size={40} className="shrink-0 rounded-xl shadow-md ring-1 ring-white/15" />
             <h3 className="font-display text-base font-bold text-white">{storeName}</h3>
           </div>
           <p className="text-xs leading-relaxed text-[#B2CEC0]">

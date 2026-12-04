@@ -48,6 +48,10 @@ db.exec(`
     freeze_reason TEXT DEFAULT '',
     is_best_seller INTEGER DEFAULT 0,
     offer_badge TEXT DEFAULT '',
+    light_level TEXT DEFAULT 'Low',
+    co2_level TEXT DEFAULT 'Low',
+    difficulty TEXT DEFAULT 'Easy',
+    placement TEXT DEFAULT 'Midground',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL
   );
@@ -93,6 +97,7 @@ db.exec(`
     free_gift_included TEXT DEFAULT '',
     gift_wrap INTEGER DEFAULT 0,
     gift_wrap_fee REAL DEFAULT 0,
+    shipping_method TEXT DEFAULT 'PAN_INDIA_AIR',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
   );
 
@@ -126,6 +131,18 @@ if (!prodCols.includes('offer_badge')) {
 if (!prodCols.includes('freeze_reason')) {
   db.exec("ALTER TABLE products ADD COLUMN freeze_reason TEXT DEFAULT ''");
 }
+if (!prodCols.includes('light_level')) {
+  db.exec("ALTER TABLE products ADD COLUMN light_level TEXT DEFAULT 'Low'");
+}
+if (!prodCols.includes('co2_level')) {
+  db.exec("ALTER TABLE products ADD COLUMN co2_level TEXT DEFAULT 'Low'");
+}
+if (!prodCols.includes('difficulty')) {
+  db.exec("ALTER TABLE products ADD COLUMN difficulty TEXT DEFAULT 'Easy'");
+}
+if (!prodCols.includes('placement')) {
+  db.exec("ALTER TABLE products ADD COLUMN placement TEXT DEFAULT 'Midground'");
+}
 const ordColsAfter = db.prepare('PRAGMA table_info(orders)').all().map((c) => c.name);
 if (!ordColsAfter.includes('free_gift_included')) {
   db.exec("ALTER TABLE orders ADD COLUMN free_gift_included TEXT DEFAULT ''");
@@ -135,6 +152,9 @@ if (!ordColsAfter.includes('gift_wrap')) {
 }
 if (!ordColsAfter.includes('gift_wrap_fee')) {
   db.exec('ALTER TABLE orders ADD COLUMN gift_wrap_fee REAL DEFAULT 0');
+}
+if (!ordColsAfter.includes('shipping_method')) {
+  db.exec("ALTER TABLE orders ADD COLUMN shipping_method TEXT DEFAULT 'PAN_INDIA_AIR'");
 }
 const ordCols = db.prepare('PRAGMA table_info(orders)').all().map((c) => c.name);
 if (!ordCols.includes('wa_verified')) {

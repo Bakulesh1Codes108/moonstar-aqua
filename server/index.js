@@ -307,6 +307,7 @@ app.post('/api/orders', (req, res) => {
     items = [],
     payment_method = 'UPI_WHATSAPP',
     gift_wrap = false,
+    shipping_method = 'PAN_INDIA_AIR',
   } = req.body || {};
 
   if (payment_method === 'COD') {
@@ -352,7 +353,12 @@ app.post('/api/orders', (req, res) => {
     return res.status(400).json({ error: 'No valid products found in order.' });
   }
 
-  const deliveryCharge = freeAbove > 0 && itemTotal >= freeAbove ? 0 : deliveryFeeBase;
+  const deliveryCharge =
+    shipping_method === 'MUMBAI_PORTER'
+      ? 0
+      : freeAbove > 0 && itemTotal >= freeAbove
+      ? 0
+      : deliveryFeeBase;
   const giftWrapFee = gift_wrap ? Number(settings.gift_wrap_fee || 99) : 0;
   const grandTotal = itemTotal + deliveryCharge + giftWrapFee;
 
@@ -382,8 +388,8 @@ app.post('/api/orders', (req, res) => {
       address_line, city, state, pincode, instructions,
       items, item_total, delivery_charge, grand_total,
       payment_method, payment_status, order_status, wa_verified, split_payments,
-      free_gift_included, gift_wrap, gift_wrap_fee
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'UNPAID', 'PLACED', ?, '[]', ?, ?, ?)
+      free_gift_included, gift_wrap, gift_wrap_fee, shipping_method
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'UNPAID', 'PLACED', ?, '[]', ?, ?, ?, ?)
   `).run(
     orderNumber,
     shortCode,
@@ -402,7 +408,8 @@ app.post('/api/orders', (req, res) => {
     waVerifiedInitial,
     freeGiftStr,
     gift_wrap ? 1 : 0,
-    giftWrapFee
+    giftWrapFee,
+    shipping_method
   );
 
   const created = hydrateOrder(db.prepare('SELECT * FROM orders WHERE short_code = ?').get(shortCode));
@@ -589,6 +596,10 @@ app.post('/api/admin/products', checkAdminAuth, (req, res) => {
     freeze_reason = '',
     is_best_seller = false,
     offer_badge = '',
+    light_level = 'Low',
+    co2_level = 'Low',
+    difficulty = 'Easy',
+    placement = 'Midground',
   } = req.body || {};
 
   if (!name?.trim() || price === undefined || Number(price) < 0) {
@@ -602,9 +613,10 @@ app.post('/api/admin/products', checkAdminAuth, (req, res) => {
     .prepare(`
       INSERT INTO products (
         name, slug, category_id, price, mrp, in_stock, stock_qty,
-        images, videos, description, care_notes, featured, is_frozen, freeze_reason, is_best_seller, offer_badge
+        images, videos, description, care_notes, featured, is_frozen, freeze_reason,
+        is_best_seller, offer_badge, light_level, co2_level, difficulty, placement
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
     .run(
       name.trim(),
@@ -622,7 +634,11 @@ app.post('/api/admin/products', checkAdminAuth, (req, res) => {
       is_frozen ? 1 : 0,
       String(freeze_reason || '').trim(),
       is_best_seller ? 1 : 0,
-      String(offer_badge || '').trim()
+      String(offer_badge || '').trim(),
+      String(light_level || 'Low'),
+      String(co2_level || 'Low'),
+      String(difficulty || 'Easy'),
+      String(placement || 'Midground')
     );
 
   const created = db
@@ -650,7 +666,8 @@ app.put('/api/admin/products/:id', checkAdminAuth, (req, res) => {
     UPDATE products
     SET name = ?, slug = ?, category_id = ?, price = ?, mrp = ?, in_stock = ?,
         stock_qty = ?, images = ?, videos = ?, description = ?, care_notes = ?,
-        featured = ?, is_frozen = ?, freeze_reason = ?, is_best_seller = ?, offer_badge = ?
+        featured = ?, is_frozen = ?, freeze_reason = ?, is_best_seller = ?, offer_badge = ?,
+        light_level = ?, co2_level = ?, difficulty = ?, placement = ?
     WHERE id = ?
   `).run(
     b.name !== undefined ? String(b.name).trim() : existing.name,
@@ -669,6 +686,10 @@ app.put('/api/admin/products/:id', checkAdminAuth, (req, res) => {
     b.freeze_reason !== undefined ? String(b.freeze_reason || '').trim() : existing.freeze_reason,
     b.is_best_seller !== undefined ? (b.is_best_seller ? 1 : 0) : existing.is_best_seller,
     b.offer_badge !== undefined ? String(b.offer_badge).trim() : existing.offer_badge,
+    b.light_level !== undefined ? String(b.light_level) : existing.light_level,
+    b.co2_level !== undefined ? String(b.co2_level) : existing.co2_level,
+    b.difficulty !== undefined ? String(b.difficulty) : existing.difficulty,
+    b.placement !== undefined ? String(b.placement) : existing.placement,
     id
   );
 

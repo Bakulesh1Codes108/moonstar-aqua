@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import ProductMedia from '../components/ProductMedia';
+import MoonstarLogo from '../components/MoonstarLogo';
 import {
   buildFullCatalogWhatsAppText,
   discountPercent,
@@ -123,11 +124,14 @@ export default function CatalogPage() {
       {/* Print Header */}
       <div className="rounded-3xl border border-[#DCE7E1] bg-white p-6 shadow-xs space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5ECE8] pb-4">
-          <div>
-            <h2 className="font-display text-2xl font-bold text-[#0B3B2E]">🌙 {storeName}</h2>
-            <p className="mt-1 text-xs text-[#587266]">
-              WhatsApp / Call: {settings.phone_number || '9619001470'} • UPI: {settings.upi_id || 'moonstaraqua@upi'}
-            </p>
+          <div className="flex items-center gap-3">
+            <MoonstarLogo size={44} className="shrink-0 rounded-xl shadow-xs" />
+            <div>
+              <h2 className="font-display text-2xl font-bold text-[#0B3B2E]">{storeName}</h2>
+              <p className="mt-1 text-xs text-[#587266]">
+                WhatsApp / Call: {settings.phone_number || '9619001470'} • UPI: {settings.upi_id || 'moonstaraqua@upi'}
+              </p>
+            </div>
           </div>
           <span className="rounded-full bg-[#E6F2EC] px-3 py-1 text-xs font-extrabold text-[#0D5C46]">
             {products.filter((p) => !onlyInStock || p.in_stock).length} Items Listed

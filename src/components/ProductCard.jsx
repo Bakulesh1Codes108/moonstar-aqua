@@ -21,7 +21,7 @@ export default function ProductCard({ product }) {
   );
 
   return (
-    <div className="group flex flex-col overflow-hidden rounded-2xl border border-[#E2EBE6] bg-white shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-[#BFD7CA] hover:shadow-md">
+    <div className="group flex flex-col overflow-hidden rounded-2xl glass-card transition duration-200 hover:-translate-y-1 hover:shadow-xl">
       <Link to={`/product/${product.id}/${product.slug}`} className="relative aspect-square overflow-hidden bg-[#EFF5F1]">
         <ProductMedia
           images={product.images}
@@ -82,6 +82,17 @@ export default function ProductCard({ product }) {
           {product.description && (
             <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#587266]">{product.description}</p>
           )}
+          <div className="mt-2 flex flex-wrap gap-1">
+            <span className="rounded-md bg-[#0D5C46]/10 px-1.5 py-0.5 text-[10px] font-bold text-[#0D5C46]">
+              {product.difficulty || 'Easy'}
+            </span>
+            <span className="rounded-md bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-bold text-sky-900">
+              {product.light_level || 'Low'} Light
+            </span>
+            <span className="rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold text-emerald-900">
+              {product.co2_level === 'Low' ? 'No CO₂' : `${product.co2_level || 'Low'} CO₂`}
+            </span>
+          </div>
           {product.offer_badge && (
             <span className="mt-1.5 inline-block rounded-md bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-extrabold text-[#B45309]">
               {product.offer_badge}

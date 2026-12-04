@@ -12,6 +12,7 @@ import {
   Store,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import MoonstarLogo from './MoonstarLogo';
 import { buildWhatsAppLink } from '../utils/whatsapp';
 
 export default function Navbar() {
@@ -52,7 +53,7 @@ export default function Navbar() {
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-40 border-b border-[#E3ECE7] bg-white/95 backdrop-blur-md">
+      <header className="sticky top-0 z-40 glass-header shadow-xs">
         {storePaused && pauseBannerText && (
           <div className="bg-[#FEF3C7] border-b border-[#FDE68A] px-3 py-1.5 text-center text-[11px] font-extrabold text-[#78350F]">
             ⏸️ {pauseBannerText}
@@ -89,9 +90,7 @@ export default function Navbar() {
             </button>
 
             <Link to="/" className="flex items-center gap-2.5 min-w-0 group">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0B3B2E] to-[#157357] text-lg shadow-sm ring-1 ring-black/5">
-                🌙
-              </div>
+              <MoonstarLogo size={40} className="shrink-0 rounded-xl shadow-sm ring-1 ring-white/50" />
               <div className="min-w-0">
                 <p className="font-display line-clamp-2 text-xs font-bold leading-tight tracking-tight text-[#0B3B2E] sm:truncate sm:text-base">
                   {storeName}
@@ -223,9 +222,7 @@ export default function Navbar() {
           <div className="relative z-10 flex h-full w-80 max-w-[85vw] flex-col bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#E5ECE8] px-4 py-4">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0B3B2E] text-base">
-                  🪷
-                </div>
+                <MoonstarLogo size={36} className="shrink-0 rounded-lg shadow-xs" />
                 <span className="font-display truncate text-sm font-bold text-[#0B3B2E]">{storeName}</span>
               </div>
               <button

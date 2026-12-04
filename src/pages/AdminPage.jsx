@@ -54,6 +54,10 @@ const EMPTY_FORM = {
   freeze_reason: '',
   is_best_seller: false,
   offer_badge: '',
+  light_level: 'Low',
+  co2_level: 'Low',
+  difficulty: 'Easy',
+  placement: 'Midground',
 };
 
 const EMPTY_PROMO = {
@@ -205,6 +209,10 @@ export default function AdminPage() {
       freeze_reason: p.freeze_reason || '',
       is_best_seller: Boolean(p.is_best_seller),
       offer_badge: p.offer_badge || '',
+      light_level: p.light_level || 'Low',
+      co2_level: p.co2_level || 'Low',
+      difficulty: p.difficulty || 'Easy',
+      placement: p.placement || 'Midground',
     });
     setFormOpen(true);
   };
@@ -1697,7 +1705,7 @@ export default function AdminPage() {
                   </select>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-2 gap-2.5">
                   <div>
                     <label className="mb-1 block text-xs font-bold text-[#355246]">Selling Price (₹) *</label>
                     <input
@@ -1723,6 +1731,60 @@ export default function AdminPage() {
                       className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3 py-2.5 text-sm"
                     />
                   </div>
+                </div>
+              </div>
+
+              {/* Aquascaping Specs (Tropical Zone style) */}
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-[#355246]">Difficulty</label>
+                  <select
+                    value={form.difficulty}
+                    onChange={(e) => setForm({ ...form, difficulty: e.target.value })}
+                    className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-2.5 py-2 text-xs font-bold"
+                  >
+                    <option value="Easy">Easy</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Advanced">Advanced</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-[#355246]">Light</label>
+                  <select
+                    value={form.light_level}
+                    onChange={(e) => setForm({ ...form, light_level: e.target.value })}
+                    className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-2.5 py-2 text-xs font-bold"
+                  >
+                    <option value="Low">Low</option>
+                    <option value="Medium">Medium</option>
+                    <option value="High">High</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-[#355246]">CO₂</label>
+                  <select
+                    value={form.co2_level}
+                    onChange={(e) => setForm({ ...form, co2_level: e.target.value })}
+                    className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-2.5 py-2 text-xs font-bold"
+                  >
+                    <option value="Low">Low / No CO₂</option>
+                    <option value="Medium">Medium</option>
+                    <option value="High">High</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-[#355246]">Placement</label>
+                  <select
+                    value={form.placement}
+                    onChange={(e) => setForm({ ...form, placement: e.target.value })}
+                    className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-2.5 py-2 text-xs font-bold"
+                  >
+                    <option value="Foreground">Foreground</option>
+                    <option value="Midground">Midground</option>
+                    <option value="Background">Background</option>
+                    <option value="Floating">Floating</option>
+                    <option value="Outdoor / Pond">Outdoor / Pond</option>
+                  </select>
                 </div>
               </div>
 
