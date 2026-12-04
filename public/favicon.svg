@@ -1,41 +1,84 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#052E24"/>
-      <stop offset="55%" stop-color="#0B4F3E"/>
-      <stop offset="100%" stop-color="#0D6E6E"/>
+    <!-- Soft Blue-Ice Liquid Neumorphic Tile -->
+    <linearGradient id="tileBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#F0F8FF"/>
+      <stop offset="100%" stop-color="#DCECF9"/>
     </linearGradient>
-    <linearGradient id="moon" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#FEF3C7"/>
-      <stop offset="60%" stop-color="#FBBF24"/>
-      <stop offset="100%" stop-color="#F59E0B"/>
+    <radialGradient id="starGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FDE047" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#FDE047" stop-opacity="0"/>
+    </radialGradient>
+    <!-- Emerald-Teal sweeping down into Deep Cobalt Ocean Blue Crescent -->
+    <linearGradient id="crescentOcean" x1="0.3" y1="0" x2="0.6" y2="1">
+      <stop offset="0%" stop-color="#2DD4BF"/>
+      <stop offset="32%" stop-color="#10B981"/>
+      <stop offset="68%" stop-color="#0284C7"/>
+      <stop offset="100%" stop-color="#08285E"/>
     </linearGradient>
-    <linearGradient id="fish" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0%" stop-color="#06B6D4"/>
-      <stop offset="55%" stop-color="#38BDF8"/>
-      <stop offset="100%" stop-color="#A7F3D0"/>
+    <!-- Ocean Splash Gradient -->
+    <linearGradient id="splashBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="55%" stop-color="#0284C7"/>
+      <stop offset="100%" stop-color="#0C4A6E"/>
+    </linearGradient>
+    <!-- 5-Point Gold Star -->
+    <linearGradient id="goldStar" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FEF9C3"/>
+      <stop offset="48%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
+    <!-- Phoenix Fire-Red & Flame-Orange Leaping Fish -->
+    <linearGradient id="phoenixBody" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#DC2626"/>
+      <stop offset="42%" stop-color="#F97316"/>
+      <stop offset="82%" stop-color="#FB923C"/>
+      <stop offset="100%" stop-color="#FACC15"/>
+    </linearGradient>
+    <linearGradient id="phoenixFin" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#991B1B"/>
+      <stop offset="55%" stop-color="#EF4444"/>
+      <stop offset="100%" stop-color="#FB923C"/>
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="16" fill="url(#bg)"/>
-  <!-- Subtle water aura -->
-  <circle cx="32" cy="34" r="24" fill="#34D399" fill-opacity="0.12"/>
-  <!-- Twinkling star -->
-  <path d="M49 12 L50.4 15.6 L54 17 L50.4 18.4 L49 22 L47.6 18.4 L44 17 L47.6 15.6 Z" fill="#FDE68A"/>
-  <circle cx="15" cy="18" r="1.4" fill="#A7F3D0" fill-opacity="0.85"/>
-  <!-- Crescent Moon -->
-  <path d="M38 14 C25 14 15 24 15 36 C15 47 24 54 36 53 C27 50 23 42 24 33 C25 24 31 18 38 14 Z" fill="url(#moon)"/>
-  <!-- Flowing betta / tropical fish leaping out of the moon -->
-  <path d="M27 36 C21 41 18 46 21 49 C24 46 28 43 32 39 Z" fill="#2DD4BF" fill-opacity="0.88"/>
-  <path d="M30 34 C25 36 22 39 24 43 C27 42 30 39 33 36 Z" fill="#67E8F9" fill-opacity="0.75"/>
-  <!-- Fish body leaping upward-right -->
-  <path d="M28 37 C31 28 39 22 48 22 C46 28 41 35 32 39 C30 39 28.5 38.2 28 37 Z" fill="url(#fish)"/>
-  <!-- Dorsal fin -->
-  <path d="M33 28 C35 21 40 18 44 20 C41 22 38 25 36 27 Z" fill="#A7F3D0" fill-opacity="0.9"/>
-  <!-- Eye -->
-  <circle cx="43.5" cy="24.8" r="1.3" fill="#042F2E"/>
-  <circle cx="43.9" cy="24.4" r="0.45" fill="#FFFFFF"/>
-  <!-- Water splash ripples -->
-  <path d="M20 51 Q32 47 45 51" fill="none" stroke="#67E8F9" stroke-opacity="0.65" stroke-width="1.6" stroke-linecap="round"/>
-  <circle cx="48" cy="29" r="1.1" fill="#BAE6FD" fill-opacity="0.8"/>
-  <circle cx="51" cy="25" r="0.8" fill="#BAE6FD" fill-opacity="0.65"/>
+
+  <!-- Neumorphic Tile Surface + Subtle Inner Bevel -->
+  <rect width="64" height="64" rx="16" fill="url(#tileBg)"/>
+  <rect x="1" y="1" width="62" height="62" rx="15" fill="none" stroke="#93C5FD" stroke-opacity="0.45" stroke-width="1.2"/>
+
+  <!-- Soft golden aura around star -->
+  <circle cx="33.5" cy="19.5" r="10.5" fill="url(#starGlow)"/>
+
+  <!-- 5-Point Gold Star inside moon cradle -->
+  <path d="M33.5 12.2 L35.4 16.5 L40 17 L36.6 20 L37.5 24.5 L33.5 22.1 L29.5 24.5 L30.4 20 L27 17 L31.6 16.5 Z" fill="url(#goldStar)"/>
+
+  <!-- Deep Emerald-to-Ocean-Blue Crescent Moon -->
+  <path d="M37 7.5 C21 9 10.5 22 11 36.8 C11.5 50.5 23.2 57.5 38 55.5 C46.5 54.3 53 48.2 55 40.5 C49.5 46.8 41 49.5 32.5 48 C22.5 46.2 17 37.5 18 28.5 C19 19 26.8 11 37 7.5 Z" fill="url(#crescentOcean)"/>
+  <!-- Glossy rim along crescent -->
+  <path d="M34 9 C21.5 12 13.5 22.8 14 35 C14.3 42.5 18 48.5 23.5 52" fill="none" stroke="#A7F3D0" stroke-opacity="0.55" stroke-width="1.2" stroke-linecap="round"/>
+
+  <!-- Water splash crest curling inside moon base -->
+  <path d="M20 35 C20.5 42.5 26 47.5 33.5 47.5 C38.5 47.5 43.2 45.2 46.8 42 C41.5 43.5 36.2 43 32 40.5 C27 37.5 23.5 34.5 20 35 Z" fill="url(#splashBlue)" fill-opacity="0.88"/>
+  <circle cx="22.8" cy="31.2" r="1.4" fill="#0284C7"/>
+  <circle cx="25.2" cy="27.8" r="1" fill="#38BDF8"/>
+  <circle cx="48.5" cy="40" r="1.3" fill="#0EA5E9"/>
+  <circle cx="45" cy="44.2" r="0.95" fill="#7DD3FC"/>
+
+  <!-- Phoenix Fire-Red Forked Tail & Lower Fins -->
+  <path d="M30.5 41.2 C25.5 45.5 22 47 21 44.5 C23.8 43 26.2 41 28 39.2 C25 39 22.8 38.2 22.5 36 C25.5 36.8 28.5 38 30.8 39.5 Z" fill="url(#phoenixFin)"/>
+  <!-- Phoenix Dorsal Flame Fin -->
+  <path d="M34 29.8 C34.8 25 38.8 22.8 42.8 24.4 C40 26.2 38.2 28.2 37.2 30.2 Z" fill="url(#phoenixFin)"/>
+  <!-- Lower Belly Fin -->
+  <path d="M39.5 35.8 C41.2 38.8 41.2 41.5 39.5 42.6 C38 40.5 37.8 38.2 38.2 36.5 Z" fill="#EF4444"/>
+
+  <!-- Phoenix Fire-Red / Orange Leaping Fish Body -->
+  <path d="M29.8 40.2 C31.8 31.8 39.8 24.8 50.8 24.8 C49.2 31.5 43 38.8 32.5 41.8 C31.2 42.2 30 41.4 29.8 40.2 Z" fill="url(#phoenixBody)"/>
+  <!-- Subtle fiery highlight & gill crest -->
+  <path d="M34 36.5 C38 31.2 43.2 27.8 48.2 26.8" fill="none" stroke="#FEF08A" stroke-opacity="0.72" stroke-width="1.3" stroke-linecap="round"/>
+  <path d="M43.2 28.2 C42.8 31.2 43.8 33.4 45.8 34.4" fill="none" stroke="#991B1B" stroke-opacity="0.55" stroke-width="1.1" stroke-linecap="round"/>
+
+  <!-- Eye + Bright Spark -->
+  <circle cx="46.4" cy="28.3" r="1.45" fill="#0F172A"/>
+  <circle cx="46.8" cy="27.8" r="0.5" fill="#FFFFFF"/>
 </svg>
