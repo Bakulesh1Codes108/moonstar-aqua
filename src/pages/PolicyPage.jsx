@@ -93,7 +93,7 @@ export default function PolicyPage() {
             </h2>
             <div className="whitespace-pre-line rounded-2xl border border-[#DCE7E1] bg-[#FAFDFB] p-4 text-xs leading-relaxed">
               {settings.checkout_live_terms_text ||
-                'Record 1 continuous unboxing video within 2 hours for fishes/shrimps/snails or 12 hours for aquatic plants and share on WhatsApp (9619001470). Drip-acclimate livestock cleanly before introducing to cycled water.'}
+                'Record 1 continuous unboxing video from the sealed outer shipping label and share promptly on WhatsApp (9619001470). Drip-acclimate livestock cleanly before introducing to cycled water.'}
             </div>
           </>
         )}

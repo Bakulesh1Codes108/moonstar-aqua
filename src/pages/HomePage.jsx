@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/ProductCard';
+import MiniBlogAccordion from '../components/MiniBlogAccordion';
+import AmazonReviewsSection, { AmazonCompactRatingPill } from '../components/AmazonReviewsSection';
 import { buildWhatsAppLink, formatINR } from '../utils/whatsapp';
 
 const HOMEPAGE_FAQS = [
@@ -37,7 +39,7 @@ const HOMEPAGE_FAQS = [
   },
   {
     q: 'What if a plant arrives damaged in transit?',
-    a: 'We offer a 100% Live-Arrival Guarantee: record 1 continuous unboxing video and send it on WhatsApp (9619001470) within 12 hours of delivery for a free replacement or store credit.',
+    a: 'We offer a 100% Live-Arrival Guarantee: record 1 continuous unboxing video and send it promptly on WhatsApp (9619001470) upon delivery for a free replacement or store credit.',
   },
   {
     q: 'How do I make payment after checking out?',
@@ -209,7 +211,7 @@ export default function HomePage() {
               <div className="grid grid-cols-3 gap-3 pt-3 border-t border-white/15 text-xs text-[#D1EBDF]">
                 <div className="flex items-center gap-2">
                   <Truck className="h-4 w-4 shrink-0 text-[#7EE2B8]" />
-                  <span>48h PAN India Dispatch</span>
+                  <span>PAN India Dispatch</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 shrink-0 text-[#7EE2B8]" />
@@ -217,7 +219,7 @@ export default function HomePage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-base">🪷</span>
-                  <span>Algae-Free Nursery</span>
+                  <span>Healthy Nursery Stock</span>
                 </div>
               </div>
             </div>
@@ -245,7 +247,7 @@ export default function HomePage() {
               🌿
             </span>
             <div>
-              <p className="font-extrabold text-[#0B3B2E]">10,000+ Plants</p>
+              <p className="font-extrabold text-[#0B3B2E]">{settings.trust_plants_count || '10,000+ Plants'}</p>
               <p className="text-[11px] text-[#587266]">Shipped safely in India</p>
             </div>
           </div>
@@ -254,8 +256,10 @@ export default function HomePage() {
               <Star className="h-4 w-4 fill-[#F59E0B]" />
             </span>
             <div>
-              <p className="font-extrabold text-[#0B3B2E]">4.8 / 5 Rating</p>
-              <p className="text-[11px] text-[#587266]">Algae-free nursery stock</p>
+              <p className="font-extrabold text-[#0B3B2E]">
+                {settings.trust_rating_value || '4.8'} / 5 Rating
+              </p>
+              <p className="text-[11px] text-[#587266]">Healthy Nursery Stock</p>
             </div>
           </div>
           <div className="flex items-center gap-2.5 text-xs">
@@ -273,9 +277,17 @@ export default function HomePage() {
             </span>
             <div>
               <p className="font-extrabold text-[#0B3B2E]">Live Arrival</p>
-              <p className="text-[11px] text-[#587266]">12h unboxing guarantee</p>
+              <p className="text-[11px] text-[#587266]">Guarantee</p>
             </div>
           </div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <AmazonCompactRatingPill
+            onJump={() => document.getElementById('reviews')?.scrollIntoView({ behavior: 'smooth' })}
+          />
+          <span className="text-[11px] font-semibold text-[#476457]">
+            Verified photos, videos &amp; aquascaper reviews below
+          </span>
         </div>
       </section>
 
@@ -548,7 +560,7 @@ export default function HomePage() {
               <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#0D5C46]">Step 04</p>
               <p className="mt-1 text-sm font-extrabold text-[#0B3B2E]">Acclimate &amp; Trim</p>
               <p className="mt-1 text-xs leading-relaxed text-[#5A7569]">
-                Rinse gently in dechlorinated water, plant in 22–27°C water, and claim 12h Live-Arrival cover if needed.
+                Rinse gently in dechlorinated water, plant in 22–27°C water, and enjoy Guaranteed Live-Arrival support.
               </p>
             </div>
           </div>
@@ -584,6 +596,12 @@ export default function HomePage() {
             })}
           </div>
         </section>
+
+        {/* Minimized Nursery Mini-Blog (Admin-only editable) */}
+        <MiniBlogAccordion />
+
+        {/* Amazon-style Ratings, Customer Photos/Videos & Verified Comments */}
+        <AmazonReviewsSection heading="MoonStar Cart Aqua Reviews, Photos & Videos" />
       </div>
 
       {/* Floating "All Categories" Pill + Floating Cart Bar */}

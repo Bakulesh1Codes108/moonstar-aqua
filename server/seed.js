@@ -58,12 +58,22 @@ export function ensureSeedData() {
     callmebot_apikey: '',
     checkout_live_terms_title: 'Live Fishes, Shrimps, Snails & Aquatic Plants — Terms & Conditions',
     checkout_live_terms_text:
-      '1. Unboxing Proof Window: Record 1 continuous unedited unboxing video from opening the sealed outer shipping label. Submit on WhatsApp (9619001470) within 2 hours of delivery for Live Fishes, Shrimps & Snails, and within 12 hours for Aquatic Plants.\n' +
+      '1. Unboxing Proof Window: Record 1 continuous unedited unboxing video from opening the sealed outer shipping label and share promptly on WhatsApp (9619001470) upon delivery.\n' +
       '2. Temperature Float & Drip Acclimation: All live fish, dwarf shrimps & snails require slow drip acclimation and dechlorinated cycled tank water. Claims do not cover post-release losses, incompatible tankmates, or uncycled water parameters.\n' +
       '3. Dispatch & Transit Cover: Live fauna ships Mon–Wed via Air/Porter to avoid Sunday courier delays. Verified DOA losses qualify for store credit/replacement of the lost livestock value (excluding courier charges).\n' +
       '4. Natural Variance & Prepaid Terms: Natural shade/size variations occur in live flora & fauna. Orders cannot be cancelled once packed.',
     dpdp_grievance_text:
       'Under India DPDPA 2023, MoonStar Cart Aqua collects your Name, Mobile Number, Email & Delivery Address solely to fulfill your order, issue live WhatsApp updates & preserve order history. Zero third-party data selling. Contact Data Officer: 9619001470 / hello@moonstaraqua.in (Angel Aquarium, Ashokvan, Dahisar East, Mumbai - 400068).',
+    mini_blog_title: '🌿 Nursery Care Journal & Aquascaper Notes (Tap to Read)',
+    mini_blog_content:
+      'Welcome to the Angel Aquarium & MoonStar Cart Aqua Nursery Journal!\n\n' +
+      'Every aquatic plant, lotus tuber, shrimp & ornamental species leaves our Dahisar East nursery conditioned for Indian tap water & warm tropical temperatures. Rinse freshly delivered stems in dechlorinated aquarium water, trim older roots lightly, and let new submerged growth establish over 7–10 days.\n\n' +
+      'Need custom plant suggestions for your tank dimensions or lighting? Tap our floating WhatsApp concierge or message 9619001470 directly!',
+    trust_plants_count: '10,000+ Plants',
+    trust_rating_value: '4.8',
+    trust_reviews_baseline: '142',
+    google_client_id: '',
+    facebook_app_id: '',
   };
 
   const insertSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
@@ -71,13 +81,15 @@ export function ensureSeedData() {
     insertSetting.run(k, v);
   }
 
-  // Upgrade earlier demo defaults to MoonStar Cart Aqua, 919619001470, and WhatsApp-Direct billing
+  // Upgrade earlier demo defaults to MoonStar Cart Aqua, 919619001470, hello@moonstaraqua.in, and clean Guarantees
   db.prepare("UPDATE settings SET value = 'MoonStar Cart Aqua' WHERE key = 'store_name' AND value IN ('THE LOTUS AQUASCAPERS AQUARIUM', 'MOONSTAR AQUA')").run();
   db.prepare("UPDATE settings SET value = '919619001470' WHERE key = 'whatsapp_number' AND value = '918921536048'").run();
   db.prepare("UPDATE settings SET value = '9619001470' WHERE key = 'phone_number' AND value = '8921536048'").run();
+  db.prepare("UPDATE settings SET value = 'hello@moonstaraqua.in' WHERE key = 'email' AND value LIKE '%lotusaquascapers%'").run();
   db.prepare("UPDATE settings SET value = 'moonstaraqua@upi' WHERE key = 'upi_id' AND value = 'lotusaquascapers@upi'").run();
   db.prepare("UPDATE settings SET value = 'MoonStar Cart Aqua' WHERE key = 'upi_name' AND value IN ('The Lotus Aquascapers Aquarium', 'Moonstar Aqua')").run();
-  db.prepare("UPDATE settings SET value = 'MoonStar Cart Aqua specializes in healthy, nursery-grown aquatic plants, blooming bowl lotus, shrimp habitats, botanicals, and plant nutrition. Every live plant is moisture-locked and insulated for safe PAN India delivery.' WHERE key = 'about_us' AND value LIKE 'Moonstar Aqua specializes%'").run();
+  db.prepare("UPDATE settings SET value = 'MoonStar Cart Aqua specializes in healthy, nursery-grown aquatic plants, blooming bowl lotus, shrimp habitats, botanicals, and plant nutrition. Every live plant is moisture-locked and insulated for safe PAN India delivery.' WHERE key = 'about_us' AND (value LIKE '%Lotus Aquascapers%' OR value LIKE 'Moonstar Aqua specializes%')").run();
+  db.prepare("UPDATE settings SET value = ? WHERE key = 'checkout_live_terms_text' AND value LIKE '%within 12 hours%'").run(defaultSettings.checkout_live_terms_text);
 
   // Backfill customer CRM profiles from existing orders on initial upgrade
   const existingCustCount = db.prepare('SELECT COUNT(*) as cnt FROM customers').get().cnt;
@@ -476,5 +488,64 @@ export function ensureSeedData() {
     );
   } else {
     db.prepare("UPDATE orders SET wa_verified = 1 WHERE short_code = 'tcupUItf'").run();
+  }
+
+  // Seed initial verified customer reviews for Amazon-style trust breakdown
+  const revCount = db.prepare('SELECT COUNT(*) as cnt FROM site_reviews').get().cnt;
+  if (revCount === 0) {
+    const starterAccounts = [
+      { name: 'Ritu Sharma (Mumbai)', email: 'ritu.m@demo.local', provider: 'google' },
+      { name: 'Aarav Kulkarni (Bengaluru)', email: 'aarav.b@demo.local', provider: 'email' },
+      { name: 'Sneha Joshi (Pune)', email: 'sneha.p@demo.local', provider: 'facebook' },
+    ];
+    for (const acc of starterAccounts) {
+      db.prepare('INSERT OR IGNORE INTO customer_accounts (name, email, auth_provider, verified) VALUES (?, ?, ?, 1)').run(
+        acc.name,
+        acc.email,
+        acc.provider
+      );
+    }
+    const starterReviews = [
+      {
+        product_id: null,
+        author_name: 'Ritu Sharma (Mumbai)',
+        author_email: 'ritu.m@demo.local',
+        auth_provider: 'google',
+        rating: 5,
+        title: 'Fresh green plants & same-day Mumbai Porter delivery!',
+        comment:
+          'Ordered Anubias, Amazon Sword & Red Root Floaters. Packed cleanly with wet moisture wrap, zero melting, and the WhatsApp billing to 9619001470 was super polite and quick.',
+        helpful_count: 14,
+      },
+      {
+        product_id: null,
+        author_name: 'Aarav Kulkarni (Bengaluru)',
+        author_email: 'aarav.b@demo.local',
+        auth_provider: 'email',
+        rating: 5,
+        title: 'Healthy nursery stock & genuine bowl lotus tubers',
+        comment:
+          'My Pink Miniature Bowl Lotus already had healthy white runners when it arrived in Bengaluru. Already sending new floating pads after 6 days!',
+        helpful_count: 9,
+      },
+      {
+        product_id: null,
+        author_name: 'Sneha Joshi (Pune)',
+        author_email: 'sneha.p@demo.local',
+        auth_provider: 'facebook',
+        rating: 4,
+        title: 'Great liquid fertilizer & helpful care advice',
+        comment:
+          'Macro & Micro liquid growth booster cleared yellow leaf pinholes in my low-tech 2ft tank within two weeks.',
+        helpful_count: 5,
+      },
+    ];
+    const insertRev = db.prepare(`
+      INSERT INTO site_reviews (product_id, author_name, author_email, auth_provider, rating, title, comment, helpful_count, verified_purchase, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 'APPROVED')
+    `);
+    for (const r of starterReviews) {
+      insertRev.run(r.product_id, r.author_name, r.author_email, r.auth_provider, r.rating, r.title, r.comment, r.helpful_count);
+    }
   }
 }

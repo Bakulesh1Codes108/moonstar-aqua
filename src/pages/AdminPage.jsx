@@ -30,6 +30,7 @@ import {
 import { useStore } from '../context/StoreContext';
 import ProductMedia from '../components/ProductMedia';
 import AdminCustomersTab from '../components/AdminCustomersTab';
+import AdminReviewsTab from '../components/AdminReviewsTab';
 import {
   buildFullCatalogWhatsAppText,
   buildWhatsAppLink,
@@ -639,6 +640,7 @@ export default function AdminPage() {
           { id: 'categories', label: `Categories (${categories.length})`, icon: FolderTree },
           { id: 'orders', label: `Orders (${orders.length})`, icon: ClipboardList },
           { id: 'customers', label: `Customers (${customers.length})`, icon: Users },
+          { id: 'reviews', label: 'Reviews & Accounts', icon: Star },
           { id: 'otps', label: `OTP Desk (${otps.length})`, icon: ShieldCheck },
           { id: 'settings', label: 'Store & UPI Settings', icon: Settings },
         ].map((t) => {
@@ -1181,6 +1183,17 @@ export default function AdminPage() {
           pin={pin}
           storeName={settings.store_name || 'MoonStar Cart Aqua'}
           onRefresh={loadAdminData}
+          showToast={showToast}
+        />
+      )}
+
+      {/* REVIEWS, TRUST RATINGS & VERIFIED ACCOUNTS TAB */}
+      {tab === 'reviews' && (
+        <AdminReviewsTab
+          pin={pin}
+          adminSettings={adminSettings}
+          setAdminSettings={setAdminSettings}
+          onSaveSettings={handleSaveSettings}
           showToast={showToast}
         />
       )}
@@ -1922,6 +1935,38 @@ export default function AdminPage() {
                 value={adminSettings.dpdp_grievance_text || ''}
                 onChange={(e) =>
                   setAdminSettings({ ...adminSettings, dpdp_grievance_text: e.target.value })
+                }
+                className="w-full rounded-xl border border-[#D4E2DA] bg-white px-3.5 py-2 text-xs leading-relaxed"
+              />
+            </div>
+          </div>
+
+          {/* Minimized Mini-Blog Editor (Admin Only) */}
+          <div className="rounded-2xl border border-[#DCE7E1] bg-[#FAFDFB] p-4 space-y-3">
+            <h3 className="text-sm font-extrabold text-[#0B3B2E]">
+              Nursery Mini-Blog (Minimized on Storefront — Editable Only by Admin)
+            </h3>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#355246]">Mini-Blog Title</label>
+              <input
+                type="text"
+                value={adminSettings.mini_blog_title || ''}
+                onChange={(e) =>
+                  setAdminSettings({ ...adminSettings, mini_blog_title: e.target.value })
+                }
+                placeholder="e.g. Nursery Care Journal & Aquascaper Notes (Tap to Read)"
+                className="w-full rounded-xl border border-[#D4E2DA] bg-white px-3.5 py-2 text-xs font-bold"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#355246]">
+                Mini-Blog Story / Updates (Visitors tap to open anytime)
+              </label>
+              <textarea
+                rows={4}
+                value={adminSettings.mini_blog_content || ''}
+                onChange={(e) =>
+                  setAdminSettings({ ...adminSettings, mini_blog_content: e.target.value })
                 }
                 className="w-full rounded-xl border border-[#D4E2DA] bg-white px-3.5 py-2 text-xs leading-relaxed"
               />

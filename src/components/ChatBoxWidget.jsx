@@ -243,7 +243,7 @@ export default function ChatBoxWidget() {
                   {freeAbove > 0 ? ` (FREE from ${formatINR(freeAbove)})` : ''}. Dispatched Mon–Thu &amp; Sat to avoid Sunday hub holds.
                 </p>
                 <p>
-                  • <strong>Guarantee:</strong> Send a 12h continuous unboxing video on WhatsApp for 100% live-arrival coverage.
+                  • <strong>Guarantee:</strong> Send a continuous unboxing video on WhatsApp for Live-Arrival Guarantee coverage.
                 </p>
               </div>
             )}

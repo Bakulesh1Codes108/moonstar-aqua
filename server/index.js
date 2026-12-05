@@ -1315,6 +1315,296 @@ app.delete('/api/admin/customers/:id', checkAdminAuth, (req, res) => {
   res.json({ ok: true });
 });
 
+// =========================================================
+// VERIFIED REVIEWER ACCOUNTS (Google / Facebook / Free Email OTP) & AMAZON-STYLE REVIEWS
+// =========================================================
+function getHmacSecret() {
+  const pin = getSettingsObj().admin_pin || 'lotus123';
+  return crypto.createHash('sha256').update(`moonstar-cart-aqua:${pin}`).digest('hex');
+}
+
+function signAccountToken(account) {
+  const payload = Buffer.from(
+    JSON.stringify({ id: account.id, email: account.email, name: account.name, provider: account.auth_provider, exp: Date.now() + 30 * 24 * 3600 * 1000 })
+  ).toString('base64url');
+  const sig = crypto.createHmac('sha256', getHmacSecret()).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function parseAccountToken(token) {
+  if (!token || !String(token).includes('.')) return null;
+  const [payload, sig] = String(token).split('.');
+  const expected = crypto.createHmac('sha256', getHmacSecret()).update(payload).digest('base64url');
+  if (sig !== expected) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!parsed?.id || Date.now() > Number(parsed.exp || 0)) return null;
+    const row = db.prepare('SELECT * FROM customer_accounts WHERE id = ?').get(Number(parsed.id));
+    return row || null;
+  } catch {
+    return null;
+  }
+}
+
+function requireVerifiedAccount(req, res, next) {
+  const token = String(req.headers['x-account-token'] || '');
+  const account = parseAccountToken(token);
+  if (!account) {
+    return res.status(401).json({ error: 'Verify via Email, Google, or Facebook first to post photos, videos & reviews.' });
+  }
+  req.verifiedAccount = account;
+  next();
+}
+
+app.get('/api/auth/me', (req, res) => {
+  const account = parseAccountToken(req.headers['x-account-token']);
+  if (!account) return res.json({ authenticated: false, account: null });
+  res.json({
+    authenticated: true,
+    account: { id: account.id, name: account.name, email: account.email, auth_provider: account.auth_provider },
+  });
+});
+
+app.post('/api/auth/email-verify-account', verificationLimiter, (req, res) => {
+  const name = String(req.body?.name || '').trim();
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const code = String(req.body?.code || '').trim();
+  if (!name || !email || !code) {
+    return res.status(400).json({ error: 'Name, email, and 6-digit code are required.' });
+  }
+  const row = db.prepare('SELECT * FROM email_codes WHERE LOWER(email) = ? ORDER BY id DESC LIMIT 1').get(email);
+  if (!row || row.code !== code || Date.now() > Number(row.expires_at)) {
+    return res.status(400).json({ error: 'Invalid or expired email verification code.' });
+  }
+  db.prepare('UPDATE email_codes SET verified = 1 WHERE id = ?').run(row.id);
+  db.prepare(`
+    INSERT INTO customer_accounts (name, email, auth_provider, verified)
+    VALUES (?, ?, 'email', 1)
+    ON CONFLICT(email) DO UPDATE SET name = excluded.name, verified = 1
+  `).run(name, email);
+  const account = db.prepare('SELECT * FROM customer_accounts WHERE email = ?').get(email);
+  const token = signAccountToken(account);
+  res.json({
+    ok: true,
+    token,
+    account: { id: account.id, name: account.name, email: account.email, auth_provider: account.auth_provider },
+  });
+});
+
+app.post('/api/auth/social-verify', verificationLimiter, async (req, res) => {
+  const provider = String(req.body?.provider || '').toLowerCase();
+  const credential = String(req.body?.token || '').trim();
+  if (!credential || !['google', 'facebook'].includes(provider)) {
+    return res.status(400).json({ error: 'Valid Google or Facebook token is required.' });
+  }
+  try {
+    let email = '';
+    let name = '';
+    if (provider === 'google') {
+      const r = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
+      const data = await r.json();
+      if (!r.ok || !data.email) {
+        return res.status(401).json({ error: 'Google token verification failed.' });
+      }
+      email = String(data.email).toLowerCase();
+      name = String(data.name || email.split('@')[0]);
+    } else {
+      const r = await fetch(
+        `https://graph.facebook.com/me?fields=id,name,email&access_token=${encodeURIComponent(credential)}`
+      );
+      const data = await r.json();
+      if (!r.ok || !data.id) {
+        return res.status(401).json({ error: 'Facebook token verification failed.' });
+      }
+      email = String(data.email || `fb_${data.id}@facebook.local`).toLowerCase();
+      name = String(data.name || 'Facebook Customer');
+    }
+
+    db.prepare(`
+      INSERT INTO customer_accounts (name, email, auth_provider, verified)
+      VALUES (?, ?, ?, 1)
+      ON CONFLICT(email) DO UPDATE SET name = excluded.name, auth_provider = excluded.auth_provider, verified = 1
+    `).run(name, email, provider);
+    const account = db.prepare('SELECT * FROM customer_accounts WHERE email = ?').get(email);
+    const token = signAccountToken(account);
+    res.json({
+      ok: true,
+      token,
+      account: { id: account.id, name: account.name, email: account.email, auth_provider: account.auth_provider },
+    });
+  } catch (err) {
+    res.status(502).json({ error: `Social auth check failed: ${err.message}` });
+  }
+});
+
+app.get('/api/reviews', (req, res) => {
+  const productId = req.query.productId ? Number(req.query.productId) : null;
+  const ratingFilter = req.query.rating ? Number(req.query.rating) : null;
+  const withMediaOnly = req.query.withMediaOnly === 'true';
+
+  const allApproved = productId
+    ? db
+        .prepare("SELECT * FROM site_reviews WHERE status = 'APPROVED' AND (product_id = ? OR product_id IS NULL) ORDER BY id DESC")
+        .all(productId)
+    : db.prepare("SELECT * FROM site_reviews WHERE status = 'APPROVED' ORDER BY id DESC").all();
+
+  const parsedAll = allApproved.map((r) => ({
+    ...r,
+    media_urls: JSON.parse(r.media_urls || '[]'),
+  }));
+
+  const breakdown = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+  let sumStars = 0;
+  for (const r of parsedAll) {
+    const s = Math.min(5, Math.max(1, Number(r.rating || 5)));
+    breakdown[s] += 1;
+    sumStars += s;
+  }
+
+  const settings = getSettingsObj();
+  const baseCount = productId ? 0 : Math.max(0, Number(settings.trust_reviews_baseline || 0));
+  const baseAvg = Number(settings.trust_rating_value || 4.8);
+  const totalWithBase = parsedAll.length + baseCount;
+  const averageRating =
+    totalWithBase === 0
+      ? baseAvg
+      : Number(((sumStars + baseCount * baseAvg) / totalWithBase).toFixed(1));
+
+  // Distribute baseline proportionally into breakdown only when productId is null so bars reflect display total cleanly
+  const displayBreakdown = { ...breakdown };
+  if (!productId && baseCount > 0) {
+    displayBreakdown[5] += Math.round(baseCount * 0.78);
+    displayBreakdown[4] += Math.round(baseCount * 0.16);
+    displayBreakdown[3] += Math.max(0, baseCount - Math.round(baseCount * 0.78) - Math.round(baseCount * 0.16));
+  }
+
+  let filtered = parsedAll;
+  if (ratingFilter) {
+    filtered = filtered.filter((r) => Number(r.rating) === ratingFilter);
+  }
+  if (withMediaOnly) {
+    filtered = filtered.filter((r) => Array.isArray(r.media_urls) && r.media_urls.length > 0);
+  }
+
+  const mediaGallery = [];
+  for (const r of parsedAll) {
+    for (const m of r.media_urls || []) {
+      mediaGallery.push({ ...m, reviewId: r.id, author_name: r.author_name, rating: r.rating });
+    }
+  }
+
+  res.json({
+    averageRating,
+    totalCount: totalWithBase,
+    liveCount: parsedAll.length,
+    breakdown: displayBreakdown,
+    mediaGallery: mediaGallery.slice(0, 16),
+    reviews: filtered,
+  });
+});
+
+app.post('/api/reviews/upload', verificationLimiter, requireVerifiedAccount, upload.single('file'), (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ error: 'No photo or video uploaded.' });
+  }
+  const type = String(req.file.mimetype || '').startsWith('video/') ? 'video' : 'image';
+  res.json({ url: `/uploads/${req.file.filename}`, type });
+});
+
+app.post('/api/reviews', verificationLimiter, requireVerifiedAccount, (req, res) => {
+  const { product_id = null, rating = 5, title = '', comment = '', media_urls = [] } = req.body || {};
+  const stars = Math.min(5, Math.max(1, Math.round(Number(rating || 5))));
+  if (!String(comment || '').trim()) {
+    return res.status(400).json({ error: 'Please write your comment/experience before posting.' });
+  }
+  const cleanMedia = Array.isArray(media_urls)
+    ? media_urls
+        .filter((m) => m && m.url)
+        .slice(0, 6)
+        .map((m) => ({ url: String(m.url), type: m.type === 'video' ? 'video' : 'image' }))
+    : [];
+
+  const acct = req.verifiedAccount;
+  const info = db
+    .prepare(`
+      INSERT INTO site_reviews (
+        product_id, author_name, author_email, auth_provider, account_id,
+        rating, title, comment, media_urls, verified_purchase, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'APPROVED')
+    `)
+    .run(
+      product_id ? Number(product_id) : null,
+      acct.name,
+      acct.email,
+      acct.auth_provider || 'email',
+      acct.id,
+      stars,
+      String(title || '').trim(),
+      String(comment).trim(),
+      JSON.stringify(cleanMedia)
+    );
+
+  const created = db.prepare('SELECT * FROM site_reviews WHERE id = ?').get(Number(info.lastInsertRowid));
+  res.status(201).json({ ...created, media_urls: JSON.parse(created.media_urls || '[]') });
+});
+
+app.post('/api/reviews/:id/helpful', apiGeneralLimiter, (req, res) => {
+  const id = Number(req.params.id);
+  const existing = db.prepare('SELECT id FROM site_reviews WHERE id = ?').get(id);
+  if (!existing) return res.status(404).json({ error: 'Review not found' });
+  db.prepare('UPDATE site_reviews SET helpful_count = helpful_count + 1 WHERE id = ?').run(id);
+  const updated = db.prepare('SELECT id, helpful_count FROM site_reviews WHERE id = ?').get(id);
+  res.json(updated);
+});
+
+app.get('/api/admin/reviews-hub', checkAdminAuth, (_req, res) => {
+  const reviews = db.prepare('SELECT * FROM site_reviews ORDER BY id DESC').all().map((r) => ({
+    ...r,
+    media_urls: JSON.parse(r.media_urls || '[]'),
+  }));
+  const accounts = db.prepare('SELECT * FROM customer_accounts ORDER BY id DESC').all();
+  res.json({ reviews, accounts });
+});
+
+app.put('/api/admin/reviews/:id', checkAdminAuth, (req, res) => {
+  const id = Number(req.params.id);
+  const existing = db.prepare('SELECT * FROM site_reviews WHERE id = ?').get(id);
+  if (!existing) return res.status(404).json({ error: 'Review not found' });
+  const b = req.body || {};
+  const nextRating = b.rating !== undefined ? Math.min(5, Math.max(1, Number(b.rating))) : existing.rating;
+  db.prepare(`
+    UPDATE site_reviews
+    SET rating = ?, title = ?, comment = ?, status = ?, verified_purchase = ?
+    WHERE id = ?
+  `).run(
+    nextRating,
+    b.title !== undefined ? String(b.title).trim() : existing.title,
+    b.comment !== undefined ? String(b.comment).trim() : existing.comment,
+    b.status !== undefined ? String(b.status) : existing.status,
+    b.verified_purchase !== undefined ? (b.verified_purchase ? 1 : 0) : existing.verified_purchase,
+    id
+  );
+  const updated = db.prepare('SELECT * FROM site_reviews WHERE id = ?').get(id);
+  res.json({ ...updated, media_urls: JSON.parse(updated.media_urls || '[]') });
+});
+
+app.delete('/api/admin/reviews/:id', checkAdminAuth, (req, res) => {
+  const id = Number(req.params.id);
+  db.prepare('DELETE FROM site_reviews WHERE id = ?').run(id);
+  res.json({ ok: true });
+});
+
+app.delete('/api/admin/accounts/:id', checkAdminAuth, (req, res) => {
+  const id = Number(req.params.id);
+  const existing = db.prepare('SELECT * FROM customer_accounts WHERE id = ?').get(id);
+  if (!existing) return res.status(404).json({ error: 'Account not found' });
+  if (req.query.deleteReviews === '1') {
+    db.prepare('DELETE FROM site_reviews WHERE account_id = ? OR LOWER(author_email) = LOWER(?)').run(id, existing.email);
+  }
+  db.prepare('DELETE FROM customer_accounts WHERE id = ?').run(id);
+  res.json({ ok: true });
+});
+
 app.post('/api/otp/send', async (req, res) => {
   const rawPhone = req.body?.phone;
   const phone = normalizeOtpPhone(rawPhone);

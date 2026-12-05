@@ -155,6 +155,33 @@ db.exec(`
     details TEXT DEFAULT '',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE TABLE IF NOT EXISTS customer_accounts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email TEXT UNIQUE NOT NULL,
+    phone TEXT DEFAULT '',
+    auth_provider TEXT DEFAULT 'email',
+    verified INTEGER DEFAULT 1,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS site_reviews (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    product_id INTEGER,
+    author_name TEXT NOT NULL,
+    author_email TEXT DEFAULT '',
+    auth_provider TEXT DEFAULT 'email',
+    account_id INTEGER,
+    rating INTEGER NOT NULL,
+    title TEXT DEFAULT '',
+    comment TEXT NOT NULL,
+    media_urls TEXT DEFAULT '[]',
+    helpful_count INTEGER DEFAULT 0,
+    verified_purchase INTEGER DEFAULT 1,
+    status TEXT DEFAULT 'APPROVED',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
 `);
 
 export { rootDir, uploadsDir };

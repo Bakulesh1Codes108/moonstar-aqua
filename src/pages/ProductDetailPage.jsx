@@ -16,6 +16,7 @@ import {
 import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/ProductCard';
 import ProductMedia from '../components/ProductMedia';
+import AmazonReviewsSection from '../components/AmazonReviewsSection';
 import { discountPercent, formatINR } from '../utils/whatsapp';
 
 export default function ProductDetailPage() {
@@ -263,7 +264,7 @@ export default function ProductDetailPage() {
             <div className="rounded-2xl border border-[#CBE0D5] bg-[#EFF7F3] p-3.5 text-[11px] leading-relaxed text-[#143326]">
               <p className="font-extrabold text-[#0B3B2E]">🛡️ Live-Arrival Guarantee (3-Step Claim)</p>
               <p className="mt-0.5">
-                1) Record 1 continuous unboxing video • 2) WhatsApp us within 12 hrs at{' '}
+                1) Record 1 continuous unboxing video • 2) Share it promptly on WhatsApp at{' '}
                 <strong>{settings.phone_number || '9619001470'}</strong> • 3) Get free replacement or store credit.
               </p>
             </div>
@@ -296,7 +297,7 @@ export default function ProductDetailPage() {
                 ⚗️ Ideal pH: 6.2–7.4
               </span>
               <span className="rounded-lg border border-[#DCE7E1] bg-white/80 px-2.5 py-1">
-                ✓ Algae &amp; Pest Inspected
+                ✓ Healthy Nursery Stock
               </span>
             </div>
 
@@ -401,15 +402,15 @@ export default function ProductDetailPage() {
           <p className="text-[10px] font-black uppercase tracking-widest text-[#0D5C46]">
             ✓ Nursery Certified
           </p>
-          <p className="mt-1 text-xs font-extrabold text-[#0B3B2E]">Algae &amp; Snail Checked</p>
+          <p className="mt-1 text-xs font-extrabold text-[#0B3B2E]">Healthy Nursery Stock</p>
           <p className="mt-0.5 text-[10px] text-[#587266]">Quarantined healthy stems &amp; tubers</p>
         </div>
         <div className="trust-stamp rounded-2xl p-3.5 text-center">
           <p className="text-[10px] font-black uppercase tracking-widest text-[#0D5C46]">
             🛡️ Live-Arrival Stamp
           </p>
-          <p className="mt-1 text-xs font-extrabold text-[#0B3B2E]">100% Transit Protection</p>
-          <p className="mt-0.5 text-[10px] text-[#587266]">Free replacement on 12h unboxing video</p>
+          <p className="mt-1 text-xs font-extrabold text-[#0B3B2E]">Guarantee</p>
+          <p className="mt-0.5 text-[10px] text-[#587266]">Free replacement with unboxing video</p>
         </div>
         <div className="trust-stamp rounded-2xl p-3.5 text-center">
           <p className="text-[10px] font-black uppercase tracking-widest text-[#0D5C46]">
@@ -476,6 +477,12 @@ export default function ProductDetailPage() {
           </div>
         )}
       </article>
+
+      {/* Amazon-style Product Reviews, Customer Photos & Videos */}
+      <AmazonReviewsSection
+        productId={product.id}
+        heading={`Customer Reviews for ${product.name}`}
+      />
 
       {/* Other Products in Store */}
       {related.length > 0 && (

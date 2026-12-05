@@ -822,7 +822,7 @@ export default function CartPage() {
               {showLiveTerms && (
                 <div className="max-h-40 overflow-y-auto whitespace-pre-line rounded-xl border border-[#E5ECE8] bg-white p-2.5 text-[11px] leading-relaxed text-[#355246]">
                   {settings.checkout_live_terms_text ||
-                    'Record 1 continuous unboxing video within 2h for fishes/shrimps/snails or 12h for live plants. Drip-acclimate fauna gently before release.'}
+                    'Record 1 continuous unboxing video from sealed label opening & share promptly on WhatsApp (9619001470). Drip-acclimate fauna gently before release.'}
                 </div>
               )}
 

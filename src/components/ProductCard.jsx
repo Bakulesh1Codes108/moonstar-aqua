@@ -119,15 +119,15 @@ export default function ProductCard({ product }) {
           )}
         </div>
 
-        <div className="mt-3.5 flex items-center justify-between gap-2 pt-2 border-t border-[#EFF4F1]">
-          <div className="flex flex-wrap items-baseline gap-1.5">
-            <span className="text-base font-extrabold text-[#0B3B2E]">{formatINR(displayPrice)}</span>
+        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#EFF4F1]">
+          <div className="flex flex-wrap items-baseline gap-1.5 min-w-0">
+            <span className="text-sm sm:text-base font-extrabold text-[#0B3B2E]">{formatINR(displayPrice)}</span>
             {compareMrp && Number(compareMrp) > displayPrice && (
-              <span className="text-xs font-medium text-[#879E93] line-through">{formatINR(compareMrp)}</span>
+              <span className="text-[11px] font-medium text-[#879E93] line-through">{formatINR(compareMrp)}</span>
             )}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <a
               href={askWaHref}
               target="_blank"
@@ -169,7 +169,7 @@ export default function ProductCard({ product }) {
               <button
                 onClick={() => addToCart(product, 1)}
                 aria-label={`Add ${product.name} to cart`}
-                className="neu-btn-primary flex h-8 items-center gap-1 rounded-xl px-3 text-xs font-extrabold text-white"
+                className="neu-btn-primary flex h-8 shrink-0 items-center gap-1 rounded-xl px-2.5 text-[11px] font-extrabold text-white"
               >
                 <ShoppingBag className="h-3.5 w-3.5" />
                 ADD
