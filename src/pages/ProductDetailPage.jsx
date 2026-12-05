@@ -12,6 +12,9 @@ import {
   Droplets,
   Truck,
   Heart,
+  BookOpen,
+  ChevronDown,
+  Facebook,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/ProductCard';
@@ -30,6 +33,7 @@ export default function ProductDetailPage() {
   const [pinInput, setPinInput] = useState('');
   const [pinResult, setPinResult] = useState(null);
   const [pinError, setPinError] = useState('');
+  const [productBlogOpen, setProductBlogOpen] = useState(false);
 
   const handleCheckPin = async (e) => {
     e.preventDefault();
@@ -169,11 +173,22 @@ export default function ProductDetailPage() {
             )}
             <button
               onClick={handleShare}
-              title="Share product"
+              title="Share product link"
               className="absolute right-3.5 top-3.5 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[#11221B] shadow-md backdrop-blur-xs hover:bg-white"
             >
               <Share2 className="h-4 w-4" />
             </button>
+            <a
+              href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(window.location.href)}`}
+              target="_blank"
+              rel="noreferrer"
+              title="Share / Market on Facebook"
+              aria-label="Share product on Facebook"
+              className="absolute right-16 top-3.5 flex h-10 items-center gap-1.5 rounded-full bg-[#1877F2]/95 px-3 text-[11px] font-extrabold text-white shadow-md backdrop-blur-xs hover:bg-[#166FE5]"
+            >
+              <Facebook className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Share FB</span>
+            </a>
           </div>
 
           {mediaItems.length > 1 && (
@@ -449,52 +464,73 @@ export default function ProductDetailPage() {
         </div>
       </section>
 
-      {/* Blog-Style Botanical Aquascaping Guide */}
-      <article className="mt-8 rounded-3xl glass-card p-6 sm:p-8 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DCE7E1] pb-4">
-          <div>
-            <span className="inline-block rounded-full bg-[#E6F2EC] px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0D5C46]">
-              Aquascaper Field Guide • Botanical Profile
-            </span>
-            <h2 className="mt-1.5 font-display text-xl font-bold text-[#0B3B2E] sm:text-2xl">
+      {/* Minimized Short Summary Blog per Product (Admin-only Editable, Collapsed before Reviews) */}
+      <article className="mt-8 rounded-3xl glass-card overflow-hidden transition-all">
+        <button
+          type="button"
+          onClick={() => setProductBlogOpen((v) => !v)}
+          aria-expanded={productBlogOpen}
+          className="flex w-full items-center justify-between gap-4 p-5 text-left hover:bg-white/40 transition"
+        >
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F2EC] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0D5C46]">
+                <BookOpen className="h-3 w-3" /> Product Mini-Blog Summary
+              </span>
+              <span className="text-[11px] font-semibold text-[#5A7569]">
+                {productBlogOpen ? 'Click to minimize' : 'Minimized • Tap to read grow & care notes'}
+              </span>
+            </div>
+            <h2 className="font-display text-base font-bold text-[#0B3B2E] sm:text-lg">
               How to Grow &amp; Scape {product.name}
             </h2>
+            {!productBlogOpen && (
+              <p className="truncate text-xs text-[#436053]">
+                {product.blog_article && product.blog_article.trim()
+                  ? product.blog_article.split('\n')[0]
+                  : `${product.difficulty || 'Easy'} care • ${product.light_level || 'Low'} light • Tap to open quick planting & unboxing tips`}
+              </p>
+            )}
           </div>
-          <span className="text-xs font-bold text-[#5A7569]">
-            Angel Aquarium • Dahisar East Nursery
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#DCE7E1] bg-white text-[#0B3B2E]">
+            <ChevronDown className={`h-4 w-4 transition-transform ${productBlogOpen ? 'rotate-180' : ''}`} />
           </span>
-        </div>
+        </button>
 
-        {product.blog_article && product.blog_article.trim() ? (
-          <div className="space-y-3 text-sm leading-relaxed text-[#2C463B] whitespace-pre-line">
-            {product.blog_article}
-          </div>
-        ) : (
-          <div className="grid gap-5 md:grid-cols-3 text-xs leading-relaxed text-[#2C463B]">
-            <div className="rounded-2xl bg-[#FAFDFB] border border-[#E5EDE8] p-4 space-y-1.5">
-              <p className="text-sm font-extrabold text-[#0B3B2E]">1. Why Hobbyists Choose It</p>
-              <p>
-                <strong>{product.name}</strong> is nursery-raised in clean Indian water conditions for{' '}
-                <strong>{product.placement || 'Midground'}</strong> placement. Rated{' '}
-                <strong>{product.difficulty || 'Easy'}</strong> difficulty, it adapts quickly to new planted tanks
-                and helps naturally absorb excess nitrates to keep algae in check.
-              </p>
-            </div>
-            <div className="rounded-2xl bg-[#FAFDFB] border border-[#E5EDE8] p-4 space-y-1.5">
-              <p className="text-sm font-extrabold text-[#0B3B2E]">2. Lighting, Substrate &amp; CO₂</p>
-              <p>
-                Thrives under <strong>{product.light_level || 'Low'}</strong> aquarium lighting (6–8 hrs/day) and{' '}
-                <strong>{product.co2_level === 'Low' ? 'No CO₂ needed' : `${product.co2_level} CO₂`}</strong>.
-                Keep water around 22–27°C (pH 6.2–7.4) with weekly all-in-one macro/micro liquid nutrition for richer foliage.
-              </p>
-            </div>
-            <div className="rounded-2xl bg-[#FAFDFB] border border-[#E5EDE8] p-4 space-y-1.5">
-              <p className="text-sm font-extrabold text-[#0B3B2E]">3. Planting &amp; Unboxing Tip</p>
-              <p>
-                Rinse gently in dechlorinated tank water on arrival. Trim older outer roots lightly before planting
-                with aquascaping tweezers. Any slight melt during week 1 is normal transition growth before fresh submerged shoots emerge.
-              </p>
-            </div>
+        {productBlogOpen && (
+          <div className="border-t border-[#E5ECE8] p-5 sm:p-6 space-y-4">
+            {product.blog_article && product.blog_article.trim() ? (
+              <div className="space-y-3 text-sm leading-relaxed text-[#2C463B] whitespace-pre-line">
+                {product.blog_article}
+              </div>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-3 text-xs leading-relaxed text-[#2C463B]">
+                <div className="rounded-2xl bg-[#FAFDFB] border border-[#E5EDE8] p-4 space-y-1.5">
+                  <p className="text-sm font-extrabold text-[#0B3B2E]">1. Why Hobbyists Choose It</p>
+                  <p>
+                    <strong>{product.name}</strong> is nursery-raised in clean Indian water conditions for{' '}
+                    <strong>{product.placement || 'Midground'}</strong> placement. Rated{' '}
+                    <strong>{product.difficulty || 'Easy'}</strong> difficulty, it adapts quickly to new planted tanks
+                    and helps naturally absorb excess nitrates.
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-[#FAFDFB] border border-[#E5EDE8] p-4 space-y-1.5">
+                  <p className="text-sm font-extrabold text-[#0B3B2E]">2. Lighting, Substrate &amp; CO₂</p>
+                  <p>
+                    Thrives under <strong>{product.light_level || 'Low'}</strong> aquarium lighting (6–8 hrs/day) and{' '}
+                    <strong>{product.co2_level === 'Low' ? 'No CO₂ needed' : `${product.co2_level} CO₂`}</strong>.
+                    Keep water around 22–27°C (pH 6.2–7.4) with weekly all-in-one macro/micro liquid nutrition.
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-[#FAFDFB] border border-[#E5EDE8] p-4 space-y-1.5">
+                  <p className="text-sm font-extrabold text-[#0B3B2E]">3. Planting &amp; Unboxing Tip</p>
+                  <p>
+                    Rinse gently in dechlorinated tank water on arrival. Trim older outer roots lightly before planting
+                    with aquascaping tweezers.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </article>

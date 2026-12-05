@@ -77,6 +77,7 @@ export function ensureSeedData() {
     telegram_bot_username: '',
     external_blog_url: '',
     seo_regions: 'India (Mumbai, Delhi, Bengaluru, Hyderabad, Pune, Chennai, Kolkata), UAE (Dubai, Abu Dhabi, Sharjah), Qatar (Doha), GCC NRIs',
+    whatsapp_community_url: 'https://chat.whatsapp.com/GlpPCduoRi2G6O0Gr8ghzl',
   };
 
   const insertSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');

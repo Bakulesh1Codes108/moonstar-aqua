@@ -66,6 +66,8 @@ export default function Navbar() {
     settings.whatsapp_number || '919619001470',
     `Hi ${storeName}, I would like to inquire about live aquatic plants!`
   );
+  const waCommunityUrl =
+    settings.whatsapp_community_url || 'https://chat.whatsapp.com/GlpPCduoRi2G6O0Gr8ghzl';
   const topPromo = activePromotions && activePromotions[0];
   const freeAbove = Number(settings.free_delivery_above || 999);
   const delFee = Number(settings.delivery_charge || 190);
@@ -111,8 +113,16 @@ export default function Navbar() {
               ) : null}
               <span>
                 Live Plants Grown Fresh • Shipping ₹{delFee} across India
-                {freeAbove > 0 ? `, FREE from ₹${freeAbove}` : ''} • Prepaid Live-Arrival Guarantee
+                {freeAbove > 0 ? `, FREE from ₹${freeAbove}` : ''} • Prepaid Live-Arrival Guarantee{' '}
               </span>
+              <a
+                href={waCommunityUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="ml-1.5 inline-flex items-center rounded-full bg-[#16A34A] px-2 py-0.5 text-[10px] font-extrabold text-white hover:bg-[#15803D]"
+              >
+                Join WhatsApp Notifications →
+              </a>
             </>
           )}
         </div>
@@ -196,7 +206,7 @@ export default function Navbar() {
                 rel="noreferrer"
                 className="text-sm font-semibold text-[#344E43] hover:text-[#0D5C46]"
               >
-                Blog
+                Blog &amp; Community
               </a>
             ) : (
               <Link
@@ -205,7 +215,7 @@ export default function Navbar() {
                   location.pathname.startsWith('/blog') ? 'text-[#0D5C46]' : 'text-[#344E43] hover:text-[#0D5C46]'
                 }`}
               >
-                Blog
+                Blog &amp; Community
               </Link>
             )}
 
@@ -251,6 +261,17 @@ export default function Navbar() {
                 <Moon className="h-4.5 w-4.5 text-[#0D5C46]" />
               )}
             </button>
+
+            <a
+              href={waCommunityUrl}
+              target="_blank"
+              rel="noreferrer"
+              title="Join WhatsApp Community for Stock Alerts & Discounts"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#86EFAC] bg-[#ECFDF5] px-2.5 py-2 text-[11px] font-extrabold text-[#15803D] hover:bg-[#DCFCE7] transition"
+            >
+              <MessageCircle className="h-3.5 w-3.5 text-[#16A34A]" />
+              Join Community
+            </a>
 
             <a
               href={waHref}
@@ -432,14 +453,38 @@ export default function Navbar() {
                 Full Catalog &amp; PDF Price List
               </Link>
 
-              <Link
-                to="/blog"
+              {settings.external_blog_url ? (
+                <a
+                  href={settings.external_blog_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => setDrawerOpen(false)}
+                  className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#11221B] hover:bg-[#EFF7F3]"
+                >
+                  <span>📝</span>
+                  Aquascape Blog &amp; Community
+                </a>
+              ) : (
+                <Link
+                  to="/blog"
+                  onClick={() => setDrawerOpen(false)}
+                  className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#11221B] hover:bg-[#EFF7F3]"
+                >
+                  <span>📝</span>
+                  Aquascape Blog &amp; Community
+                </Link>
+              )}
+
+              <a
+                href={waCommunityUrl}
+                target="_blank"
+                rel="noreferrer"
                 onClick={() => setDrawerOpen(false)}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#11221B] hover:bg-[#EFF7F3]"
+                className="flex items-center gap-3 rounded-xl bg-[#ECFDF5] px-3 py-2.5 text-sm font-extrabold text-[#15803D] hover:bg-[#DCFCE7]"
               >
-                <span>📝</span>
-                Aquascape Blog &amp; Care Guides
-              </Link>
+                <MessageCircle className="h-4 w-4 text-[#16A34A]" />
+                Join WhatsApp Community (Drops &amp; Discounts)
+              </a>
 
               <Link
                 to="/orders"

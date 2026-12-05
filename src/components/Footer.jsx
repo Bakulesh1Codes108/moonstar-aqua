@@ -78,6 +78,27 @@ export default function Footer() {
               </Link>
             </li>
             <li>
+              {settings.external_blog_url ? (
+                <a href={settings.external_blog_url} target="_blank" rel="noreferrer" className="font-semibold text-[#FDE68A] hover:text-white">
+                  Aquascape Blog &amp; Community →
+                </a>
+              ) : (
+                <Link to="/blog" className="font-semibold text-[#FDE68A] hover:text-white">
+                  Aquascape Blog &amp; Guides →
+                </Link>
+              )}
+            </li>
+            <li>
+              <a
+                href={settings.whatsapp_community_url || 'https://chat.whatsapp.com/GlpPCduoRi2G6O0Gr8ghzl'}
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold text-[#4ADE80] hover:text-white"
+              >
+                Join WhatsApp Community
+              </a>
+            </li>
+            <li>
               <Link to="/policy" className="hover:text-white">
                 Shipping &amp; Payment Policy
               </Link>

@@ -14,6 +14,7 @@ import AdminPage from './pages/AdminPage';
 import CatalogPage from './pages/CatalogPage';
 import LiveBuyerToast from './components/LiveBuyerToast';
 import ChatBoxWidget from './components/ChatBoxWidget';
+import WhatsAppCommunityPopin from './components/WhatsAppCommunityPopin';
 
 const BlogPage = lazy(() => import('./pages/BlogPage'));
 
@@ -59,6 +60,7 @@ export default function App() {
           </main>
           <Footer />
           <LiveBuyerToast />
+          <WhatsAppCommunityPopin />
           <ChatBoxWidget />
         </div>
       </BrowserRouter>

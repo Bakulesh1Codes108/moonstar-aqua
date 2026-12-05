@@ -1378,6 +1378,21 @@ export default function AdminPage() {
             </div>
 
             <div>
+              <label className="mb-1 block text-xs font-bold text-[#355246]">
+                WhatsApp Community Invite Link (Header &amp; Scroll Pop-In)
+              </label>
+              <input
+                type="url"
+                value={adminSettings.whatsapp_community_url || ''}
+                onChange={(e) =>
+                  setAdminSettings({ ...adminSettings, whatsapp_community_url: e.target.value })
+                }
+                placeholder="https://chat.whatsapp.com/..."
+                className="w-full rounded-xl border border-[#D4E2DA] px-3.5 py-2 text-sm"
+              />
+            </div>
+
+            <div>
               <label className="mb-1 block text-xs font-bold text-[#355246]">Admin PIN</label>
               <input
                 type="text"
@@ -2235,7 +2250,7 @@ export default function AdminPage() {
 
               <div>
                 <label className="mb-1 block text-xs font-bold text-[#355246]">
-                  Detailed Blog Guide / Botanical Article (Optional — shown on Product Page)
+                  Minimized Product Summary Blog (Admin-Only Editable — collapsed before Reviews on Product Page)
                 </label>
                 <textarea
                   rows={4}

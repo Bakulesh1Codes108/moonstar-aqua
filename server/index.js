@@ -2411,10 +2411,46 @@ app.get(['/llms.txt', '/llms-full.txt'], (req, res) => {
   res.type('text/plain').send(lines.join('\n'));
 });
 
-// Serve built frontend in production
+// Serve built frontend in production with Server-Side Facebook/WhatsApp OpenGraph injection on /product/:id*
 const distDir = path.join(rootDir, 'dist');
 if (fs.existsSync(distDir)) {
   app.use(express.static(distDir));
+
+  app.get(['/product/:id', '/product/:id/:slug'], (req, res) => {
+    const indexPath = path.join(distDir, 'index.html');
+    let html = fs.readFileSync(indexPath, 'utf8');
+    const prod = db.prepare('SELECT * FROM products WHERE id = ?').get(Number(req.params.id));
+    if (prod) {
+      const settings = getSettingsObj();
+      const storeName = settings.store_name || 'MoonStar Cart Aqua';
+      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      const imgs = JSON.parse(prod.images || '[]');
+      const ogImg = imgs[0]
+        ? imgs[0].startsWith('http')
+          ? imgs[0]
+          : `${baseUrl}${imgs[0]}`
+        : `${baseUrl}/media/aquascape-poster.jpg`;
+      const ogTitle = `${prod.name} — ₹${prod.price} | ${storeName}`;
+      const ogDesc = String(prod.description || prod.care_notes || `Buy fresh ${prod.name} online in India with zero-fee WhatsApp billing.`).slice(0, 180);
+      const canonical = `${baseUrl}/product/${prod.id}/${prod.slug}`;
+      const fbMeta = [
+        `<meta name="description" content="${escapeHtml(ogDesc)}" />`,
+        `<meta property="og:title" content="${escapeHtml(ogTitle)}" />`,
+        `<meta property="og:description" content="${escapeHtml(ogDesc)}" />`,
+        `<meta property="og:image" content="${escapeHtml(ogImg)}" />`,
+        `<meta property="og:url" content="${escapeHtml(canonical)}" />`,
+        `<meta property="og:type" content="product" />`,
+        `<meta property="product:price:amount" content="${Number(prod.price)}" />`,
+        `<meta property="product:price:currency" content="INR" />`,
+      ].join('\n    ');
+      html = html
+        .replace(/<meta[^>]*property="og:(title|description|type|image|url)"[^>]*>/gi, '')
+        .replace(/<meta[^>]*name="description"[^>]*content="[^"]*"[^>]*>/i, '')
+        .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(ogTitle)}</title>\n    ${fbMeta}`);
+    }
+    res.type('html').send(html);
+  });
+
   app.get('*', (_req, res) => {
     res.sendFile(path.join(distDir, 'index.html'));
   });

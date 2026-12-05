@@ -26,7 +26,7 @@ import AmazonReviewsSection, { AmazonCompactRatingPill } from '../components/Ama
 import SeoHead from '../components/SeoHead';
 import { buildWhatsAppLink, formatINR } from '../utils/whatsapp';
 
-const HOMEPAGE_FAQS = [
+  const HOMEPAGE_FAQS = [
   {
     q: 'Do you offer Same-Day Delivery in Mumbai?',
     a: 'Yes! For Mumbai orders, choose "Mumbai Same-Day Delivery (Porter)" at checkout and message us on WhatsApp (9619001470). Delivery charges are borne at actuals via Porter/local courier.',
@@ -37,15 +37,23 @@ const HOMEPAGE_FAQS = [
   },
   {
     q: 'Are these plants suitable for Low-Tech tanks without CO₂?',
-    a: 'Yes! Use our Light & Difficulty filter above to pick "Easy" and "Low Light" plants—most of our Anubias, Cryptocoryne, Floating Plants, and Bowl Lotus thrive without CO₂ injection.',
+    a: 'Yes! Use our Light & Difficulty filter above to pick "Easy" and "Low Light" plants—most of our Anubias Nana, Cryptocoryne Wendtii, Amazon Sword, Red Root Floaters, and Bowl Lotus thrive in warm Indian tap water (24–30°C) without CO₂ injection.',
+  },
+  {
+    q: 'How do I grow a blooming Miniature Bowl Lotus on a balcony?',
+    a: 'Pick a wide 14–18 inch non-draining ceramic tub, put 3–4 inches of clean garden clay/silt loam (never floating cocopeat), tuck the pre-sprouted tuber horizontally with growing tips facing up in 2 inches of shallow water, and give 5–6 hours of sunlight.',
+  },
+  {
+    q: 'Can NRIs in Dubai (UAE) or Qatar order — and what are regional shipping laws?',
+    a: 'Yes! Aquascapers in Dubai, Abu Dhabi, Sharjah & Doha regularly order live plants/lotus on WhatsApp (+91 9619001470) for delivery to family homes in India via UPI/NRE/NRO, or inquire for non-live dry aquascaping goods. Note on regional law: shipping live plants, soil, fishes, or shrimps across international borders into UAE (MOCCAE) or Qatar (Agricultural Quarantine) legally requires official destination Import Permits + India PQIS Phytosanitary certificates.',
   },
   {
     q: 'What if a plant arrives damaged in transit?',
-    a: 'We offer a 100% Live-Arrival Guarantee: record 1 continuous unboxing video and send it promptly on WhatsApp (9619001470) upon delivery for a free replacement or store credit.',
+    a: 'We offer a Live-Arrival Guarantee: record 1 continuous unboxing video and send it promptly on WhatsApp (9619001470) upon delivery for a free replacement or store credit.',
   },
   {
     q: 'How do I make payment after checking out?',
-    a: 'When you complete checkout, your full itemized bill, name, phone number & address are DMed directly to our WhatsApp desk (9619001470). Once we confirm fresh stock, we share our personal UPI ID right inside your WhatsApp chat.',
+    a: 'When you complete checkout, your full itemized bill, name, phone number & address are DMed directly to our WhatsApp desk (9619001470). Once we confirm fresh stock, we share our personal UPI ID right inside your WhatsApp chat with 0% gateway fee.',
   },
 ];
 
@@ -153,20 +161,31 @@ export default function HomePage() {
           'Live aquarium plants, miniature bowl lotus tubers, dwarf shrimps & plant nutrients from MoonStar Cart Aqua (Dahisar East, Mumbai). Zero-fee WhatsApp billing & UPI.'
         }
         canonicalPath="/"
-        jsonLd={{
-          '@context': 'https://schema.org',
-          '@type': 'Store',
-          name: storeName,
-          description: settings.about_us || settings.store_tagline,
-          telephone: `+${String(settings.whatsapp_number || '919619001470').replace(/\D/g, '')}`,
-          areaServed: ['IN', 'AE', 'QA', 'OM', 'BH', 'KW'],
-          address: {
-            '@type': 'PostalAddress',
-            streetAddress: settings.address || 'Dahisar East',
-            addressLocality: 'Mumbai',
-            addressCountry: 'IN',
+        jsonLd={[
+          {
+            '@context': 'https://schema.org',
+            '@type': 'Store',
+            name: storeName,
+            description: settings.about_us || settings.store_tagline,
+            telephone: `+${String(settings.whatsapp_number || '919619001470').replace(/\D/g, '')}`,
+            areaServed: ['IN', 'AE', 'QA', 'OM', 'BH', 'KW'],
+            address: {
+              '@type': 'PostalAddress',
+              streetAddress: settings.address || 'Dahisar East',
+              addressLocality: 'Mumbai',
+              addressCountry: 'IN',
+            },
           },
-        }}
+          {
+            '@context': 'https://schema.org',
+            '@type': 'FAQPage',
+            mainEntity: HOMEPAGE_FAQS.map((item) => ({
+              '@type': 'Question',
+              name: item.q,
+              acceptedAnswer: { '@type': 'Answer', text: item.a },
+            })),
+          },
+        ]}
       />
       {/* Full-Bleed Real Aquascaped Aquarium Video Hero */}
       <section className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 sm:pt-7">
@@ -223,6 +242,16 @@ export default function HomePage() {
                   Order via WhatsApp
                 </a>
 
+                <a
+                  href={settings.whatsapp_community_url || 'https://chat.whatsapp.com/GlpPCduoRi2G6O0Gr8ghzl'}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#86EFAC]/60 bg-[#16A34A]/25 px-4 py-3 text-sm font-bold text-[#DCFCE7] backdrop-blur-md hover:bg-[#16A34A]/40"
+                >
+                  <MessageCircle className="h-4 w-4 text-[#4ADE80]" />
+                  Join Community
+                </a>
+
                 <Link
                   to="/search"
                   className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-black/30 px-4 py-3 text-sm font-semibold text-[#E2F2EA] backdrop-blur-md hover:bg-black/45"
@@ -230,26 +259,6 @@ export default function HomePage() {
                   <Search className="h-4 w-4" />
                   Search
                 </Link>
-
-                {settings.external_blog_url ? (
-                  <a
-                    href={settings.external_blog_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-2 rounded-xl border border-[#FBBF24]/50 bg-[#FBBF24]/15 px-4 py-3 text-sm font-bold text-[#FDE68A] backdrop-blur-md hover:bg-[#FBBF24]/25"
-                  >
-                    <BookOpen className="h-4 w-4" />
-                    Aquascape Blog
-                  </a>
-                ) : (
-                  <Link
-                    to="/blog"
-                    className="inline-flex items-center gap-2 rounded-xl border border-[#FBBF24]/50 bg-[#FBBF24]/15 px-4 py-3 text-sm font-bold text-[#FDE68A] backdrop-blur-md hover:bg-[#FBBF24]/25"
-                  >
-                    <BookOpen className="h-4 w-4" />
-                    Aquascape Blog
-                  </Link>
-                )}
               </div>
 
               <div className="grid grid-cols-3 gap-3 pt-3 border-t border-white/15 text-xs text-[#D1EBDF]">
@@ -638,6 +647,30 @@ export default function HomePage() {
                 </div>
               );
             })}
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DCE7E1] bg-[#FAFDFB] p-4 text-xs">
+            <div>
+              <p className="font-extrabold text-[#0B3B2E]">Want full aquascaping guides, videos &amp; community showcases?</p>
+              <p className="text-[#587266]">Visit our dedicated Aquascape Blog &amp; Community Hub linked to MoonStar Cart Aqua.</p>
+            </div>
+            {settings.external_blog_url ? (
+              <a
+                href={settings.external_blog_url}
+                target="_blank"
+                rel="noreferrer"
+                className="neu-btn inline-flex items-center gap-1.5 rounded-xl border border-[#D4E2DA] px-4 py-2 font-extrabold text-[#0D5C46]"
+              >
+                <BookOpen className="h-3.5 w-3.5" /> Visit Blog &amp; Community →
+              </a>
+            ) : (
+              <Link
+                to="/blog"
+                className="neu-btn inline-flex items-center gap-1.5 rounded-xl border border-[#D4E2DA] px-4 py-2 font-extrabold text-[#0D5C46]"
+              >
+                <BookOpen className="h-3.5 w-3.5" /> Visit Blog &amp; Community →
+              </Link>
+            )}
           </div>
         </section>
 
