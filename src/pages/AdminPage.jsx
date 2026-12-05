@@ -1758,6 +1758,43 @@ export default function AdminPage() {
             )}
           </div>
 
+          {/* 24x7 Down Alert on WhatsApp 9619001470 */}
+          <div className="rounded-2xl border border-[#BBF7D0] bg-[#ECFDF5] p-4 space-y-3">
+            <h3 className="text-sm font-extrabold text-[#065F46]">
+              24x7 Up/Down Alert on WhatsApp (9619001470 via Free CallMeBot)
+            </h3>
+            <p className="text-[11px] leading-relaxed text-[#047857]">
+              To receive free automatic WhatsApp alerts when the site drops: send{' '}
+              <code>I allow callmebot to send me messages</code> to CallMeBot (<strong>+34 644 66 32 62</strong> on WhatsApp)
+              and paste the free API key below. Your 24x7 script also sends Telegram &amp; Mac notifications automatically.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#065F46]">WhatsApp Alert Number (91...)</label>
+                <input
+                  type="text"
+                  value={adminSettings.down_alert_whatsapp_number || '919619001470'}
+                  onChange={(e) =>
+                    setAdminSettings({ ...adminSettings, down_alert_whatsapp_number: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-[#86EFAC] bg-white px-3.5 py-2 text-xs font-bold"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#065F46]">CallMeBot Free API Key (Optional)</label>
+                <input
+                  type="password"
+                  value={adminSettings.callmebot_apikey || ''}
+                  onChange={(e) =>
+                    setAdminSettings({ ...adminSettings, callmebot_apikey: e.target.value })
+                  }
+                  placeholder="Paste CallMeBot API key"
+                  className="w-full rounded-xl border border-[#86EFAC] bg-white px-3.5 py-2 text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
           {/* Customizable Checkout Livestock Terms & DPDP 2023 Notice */}
           <div className="rounded-2xl border border-[#DCE7E1] bg-[#FAFDFB] p-4 space-y-3">
             <h3 className="text-sm font-extrabold text-[#0B3B2E]">

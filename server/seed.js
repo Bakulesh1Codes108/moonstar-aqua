@@ -53,6 +53,8 @@ export function ensureSeedData() {
     brevo_api_key: '',
     resend_api_key: '',
     email_sender_from: 'hello@moonstaraqua.in',
+    down_alert_whatsapp_number: '919619001470',
+    callmebot_apikey: '',
     checkout_live_terms_title: 'Live Fishes, Shrimps, Snails & Aquatic Plants — Terms & Conditions',
     checkout_live_terms_text:
       '1. Unboxing Proof Window: Record 1 continuous unedited unboxing video from opening the sealed outer shipping label. Submit on WhatsApp (9619001470) within 2 hours of delivery for Live Fishes, Shrimps & Snails, and within 12 hours for Aquatic Plants.\n' +

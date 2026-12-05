@@ -109,6 +109,7 @@ function getPublicSettings() {
     telegram_chat_id,
     brevo_api_key,
     resend_api_key,
+    callmebot_apikey,
     ...safe
   } = s;
   return safe;
@@ -373,6 +374,7 @@ app.post('/api/orders', checkoutLimiter, (req, res) => {
     shipping_method = 'PAN_INDIA_AIR',
     dpdp_consent = true,
     live_terms_accepted = true,
+    marketing_email_optin = false,
   } = req.body || {};
 
   if (payment_method === 'COD') {
@@ -426,7 +428,7 @@ app.post('/api/orders', checkoutLimiter, (req, res) => {
       : deliveryFeeBase;
   const giftWrapFee = gift_wrap ? Number(settings.gift_wrap_fee || 99) : 0;
 
-  // Check verified email discount eligibility (server-verified in email_codes)
+  // Check verified email discount eligibility (server-verified in email_codes OR returning verified customer profile)
   const cleanEmail = String(customer_email || '').trim().toLowerCase();
   let emailVerified = 0;
   let emailDiscountAmount = 0;
@@ -436,9 +438,12 @@ app.post('/api/orders', checkoutLimiter, (req, res) => {
         'SELECT * FROM email_codes WHERE LOWER(email) = ? AND verified = 1 AND expires_at > ? ORDER BY id DESC LIMIT 1'
       )
       .get(cleanEmail, Date.now() - 24 * 60 * 60 * 1000);
-    if (validEmail) {
+    const knownVerifiedCust = db
+      .prepare('SELECT id FROM customers WHERE LOWER(email) = ? AND email_verified = 1 LIMIT 1')
+      .get(cleanEmail);
+    if (validEmail || knownVerifiedCust) {
       emailVerified = 1;
-      const pct = Math.min(30, Math.max(0, Number(validEmail.discount_percent || settings.email_discount_percent || 5)));
+      const pct = Math.min(30, Math.max(0, Number(validEmail?.discount_percent || settings.email_discount_percent || 5)));
       emailDiscountAmount = Math.round((itemTotal * pct) / 100);
     }
   }
@@ -472,8 +477,8 @@ app.post('/api/orders', checkoutLimiter, (req, res) => {
       items, item_total, delivery_charge, grand_total,
       payment_method, payment_status, order_status, wa_verified, split_payments,
       free_gift_included, gift_wrap, gift_wrap_fee, shipping_method,
-      email_verified, email_discount_amount, dpdp_consent, live_terms_accepted
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'UNPAID', 'PLACED', ?, '[]', ?, ?, ?, ?, ?, ?, ?, ?)
+      email_verified, email_discount_amount, dpdp_consent, live_terms_accepted, marketing_email_optin
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'UNPAID', 'PLACED', ?, '[]', ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     orderNumber,
     shortCode,
@@ -498,7 +503,8 @@ app.post('/api/orders', checkoutLimiter, (req, res) => {
     emailVerified,
     emailDiscountAmount,
     dpdp_consent ? 1 : 0,
-    live_terms_accepted ? 1 : 0
+    live_terms_accepted ? 1 : 0,
+    marketing_email_optin ? 1 : 0
   );
 
   // Upsert customer CRM profile with contact details, address, order count & total amount
@@ -507,19 +513,22 @@ app.post('/api/orders', checkoutLimiter, (req, res) => {
   if (custKey) {
     const existingCust = db.prepare('SELECT id FROM customers WHERE phone = ?').get(custKey);
     const nowIso = new Date().toISOString();
+    const marketingFlag = marketing_email_optin ? 1 : 0;
     if (!existingCust) {
       db.prepare(`
-        INSERT INTO customers (phone, name, email, address_line, city, state, pincode, total_orders, total_spent, last_order_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+        INSERT INTO customers (phone, name, email, address_line, city, state, pincode, total_orders, total_spent, email_verified, marketing_email_optin, last_order_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)
       `).run(
         custKey,
         customer_name.trim(),
-        String(customer_email || '').trim(),
+        cleanEmail,
         address_line.trim(),
         String(city).trim(),
         String(state).trim(),
         String(pincode).trim(),
         grandTotal,
+        emailVerified,
+        marketingFlag,
         nowIso,
         nowIso
       );
@@ -534,17 +543,21 @@ app.post('/api/orders', checkoutLimiter, (req, res) => {
             pincode = COALESCE(NULLIF(?, ''), pincode),
             total_orders = total_orders + 1,
             total_spent = total_spent + ?,
+            email_verified = CASE WHEN ? = 1 THEN 1 ELSE email_verified END,
+            marketing_email_optin = CASE WHEN ? = 1 THEN 1 ELSE marketing_email_optin END,
             last_order_at = ?,
             updated_at = ?
         WHERE id = ?
       `).run(
         customer_name.trim(),
-        String(customer_email || '').trim(),
+        cleanEmail,
         address_line.trim(),
         String(city).trim(),
         String(state).trim(),
         String(pincode).trim(),
         grandTotal,
+        emailVerified,
+        marketingFlag,
         nowIso,
         nowIso,
         existingCust.id
@@ -773,6 +786,20 @@ app.post('/api/email-discount/send', verificationLimiter, async (req, res) => {
   }
 
   res.json({ ok: true, provider: 'free_screen', discountPercent: pct, dev_code: code });
+});
+
+app.get('/api/customer-email-status', verificationLimiter, (req, res) => {
+  const email = String(req.query?.email || '').trim().toLowerCase();
+  const settings = getSettingsObj();
+  const pct = Number(settings.email_discount_percent || 5);
+  if (!email) return res.json({ email_verified: false, discount_percent: pct });
+  const verifiedCode = db
+    .prepare('SELECT id FROM email_codes WHERE LOWER(email) = ? AND verified = 1 LIMIT 1')
+    .get(email);
+  const verifiedCust = db
+    .prepare('SELECT id FROM customers WHERE LOWER(email) = ? AND email_verified = 1 LIMIT 1')
+    .get(email);
+  res.json({ email_verified: Boolean(verifiedCode || verifiedCust), discount_percent: pct });
 });
 
 app.post('/api/email-discount/verify', verificationLimiter, (req, res) => {

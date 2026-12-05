@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -79,6 +79,7 @@ export default function CartPage() {
   const [giftWrap, setGiftWrap] = useState(false);
   const [showLiveTerms, setShowLiveTerms] = useState(false);
   const [agreedTerms, setAgreedTerms] = useState(false);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [verifiedEmail, setVerifiedEmail] = useState(() => localStorage.getItem('moonstar_verified_email_v1') || '');
   const [emailOtpSent, setEmailOtpSent] = useState(false);
   const [emailCodeInput, setEmailCodeInput] = useState('');
@@ -92,6 +93,25 @@ export default function CartPage() {
   const emailDiscountEnabled = String(settings.email_discount_enabled || 'true') === 'true';
   const emailDiscountPct = Number(settings.email_discount_percent || 5);
   const cleanEmail = String(address.customer_email || '').trim().toLowerCase();
+
+  // Auto-recognize previously verified returning emails so repeat orders go straight to WhatsApp bill
+  useEffect(() => {
+    if (!emailDiscountEnabled || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return;
+    if (verifiedEmail === cleanEmail) return;
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/customer-email-status?email=${encodeURIComponent(cleanEmail)}`);
+        const data = await res.json();
+        if (data?.email_verified) {
+          localStorage.setItem('moonstar_verified_email_v1', cleanEmail);
+          setVerifiedEmail(cleanEmail);
+        }
+      } catch {
+        // ignore background check failure
+      }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [cleanEmail, emailDiscountEnabled, verifiedEmail]);
   const isEmailVerified = Boolean(emailDiscountEnabled && cleanEmail && verifiedEmail === cleanEmail);
   const emailDiscountAmount = isEmailVerified ? Math.round((itemTotal * emailDiscountPct) / 100) : 0;
 
@@ -195,6 +215,7 @@ export default function CartPage() {
           gift_wrap: giftWrap,
           dpdp_consent: agreedTerms,
           live_terms_accepted: agreedTerms,
+          marketing_email_optin: marketingOptIn,
           items: cart.map((i) => ({ productId: i.productId, qty: i.qty })),
         }),
       });
@@ -478,12 +499,25 @@ export default function CartPage() {
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="block text-xs font-bold text-[#355246]">
-                  Email Address (Saves profile{emailDiscountEnabled ? ` + Extra ${emailDiscountPct}% OFF on verify` : ''})
+                  Email Address (Optional — phone &amp; WhatsApp bill works without email)
                 </label>
                 {isEmailVerified && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[10px] font-extrabold text-[#15803D]">
-                    <CheckCircle2 className="h-3 w-3" /> Verified ({emailDiscountPct}% OFF)
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[10px] font-extrabold text-[#15803D]">
+                      <CheckCircle2 className="h-3 w-3" /> Verified ({emailDiscountPct}% OFF • Swift WhatsApp Ready)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        localStorage.removeItem('moonstar_verified_email_v1');
+                        setVerifiedEmail('');
+                        handleField('customer_email', '');
+                      }}
+                      className="text-[10px] font-bold text-[#0D5C46] underline"
+                    >
+                      Verify another email
+                    </button>
+                  </div>
                 )}
               </div>
               <div className="flex gap-2">
@@ -491,7 +525,7 @@ export default function CartPage() {
                   type="email"
                   value={address.customer_email || ''}
                   onChange={(e) => handleField('customer_email', e.target.value)}
-                  placeholder="name@example.com"
+                  placeholder="Optional: name@example.com for discounts & restock mails"
                   className="flex-1 rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3.5 py-2.5 text-sm text-[#11221B] focus:border-[#0D5C46] focus:outline-none"
                 />
                 {emailDiscountEnabled && !isEmailVerified && (
@@ -505,6 +539,20 @@ export default function CartPage() {
                   </button>
                 )}
               </div>
+
+              {cleanEmail && (
+                <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-[#E5ECE8] bg-[#FAFDFB] px-3 py-2 text-[11px] font-semibold text-[#355246]">
+                  <input
+                    type="checkbox"
+                    checked={marketingOptIn}
+                    onChange={(e) => setMarketingOptIn(e.target.checked)}
+                    className="accent-[#0D5C46]"
+                  />
+                  <span>
+                    📩 Permission (DPDP 2023): Yes, send me festival discount codes, live stock arrivals &amp; care emails
+                  </span>
+                </label>
+              )}
 
               {emailOtpSent && !isEmailVerified && (
                 <div className="rounded-xl border border-[#CBE0D5] bg-[#EFF7F3] p-3 space-y-2 text-xs">

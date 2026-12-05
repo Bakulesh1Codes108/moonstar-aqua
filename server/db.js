@@ -127,6 +127,8 @@ db.exec(`
     review_note TEXT DEFAULT '',
     total_orders INTEGER DEFAULT 0,
     total_spent REAL DEFAULT 0,
+    email_verified INTEGER DEFAULT 0,
+    marketing_email_optin INTEGER DEFAULT 0,
     last_order_at TEXT DEFAULT CURRENT_TIMESTAMP,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
@@ -223,4 +225,14 @@ if (!ordCols.includes('dpdp_consent')) {
 }
 if (!ordCols.includes('live_terms_accepted')) {
   db.exec('ALTER TABLE orders ADD COLUMN live_terms_accepted INTEGER DEFAULT 1');
+}
+if (!ordCols.includes('marketing_email_optin')) {
+  db.exec('ALTER TABLE orders ADD COLUMN marketing_email_optin INTEGER DEFAULT 0');
+}
+const custCols = db.prepare('PRAGMA table_info(customers)').all().map((c) => c.name);
+if (!custCols.includes('email_verified')) {
+  db.exec('ALTER TABLE customers ADD COLUMN email_verified INTEGER DEFAULT 0');
+}
+if (!custCols.includes('marketing_email_optin')) {
+  db.exec('ALTER TABLE customers ADD COLUMN marketing_email_optin INTEGER DEFAULT 0');
 }

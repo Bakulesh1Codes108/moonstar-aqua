@@ -116,21 +116,21 @@ export default function Navbar() {
             </>
           )}
         </div>
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
           {/* Left: Mobile Menu + Brand */}
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               onClick={() => setDrawerOpen(true)}
               aria-label="Open menu"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#DDE7E1] bg-[#F6F9F7] text-[#11221B] hover:bg-[#EAF3EE] lg:hidden"
+              className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl border border-[#DDE7E1] bg-[#F6F9F7] text-[#11221B] hover:bg-[#EAF3EE] lg:hidden"
             >
-              <Menu className="h-5 w-5" />
+              <Menu className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
             </button>
 
-            <Link to="/" className="flex items-center gap-2.5 min-w-0 group">
-              <MoonstarLogo size={40} className="shrink-0 rounded-xl shadow-sm ring-1 ring-white/50" />
+            <Link to="/" className="flex items-center gap-2 sm:gap-2.5 min-w-0 group">
+              <MoonstarLogo size={36} className="shrink-0 rounded-xl shadow-sm ring-1 ring-white/50 sm:h-10 sm:w-10" />
               <div className="min-w-0">
-                <p className="font-display line-clamp-2 text-xs font-bold leading-tight tracking-tight text-[#0B3B2E] sm:truncate sm:text-base">
+                <p className="font-display text-xs font-bold leading-tight tracking-tight text-[#0B3B2E] sm:truncate sm:text-base">
                   {storeName}
                 </p>
                 <p className="hidden text-[11px] font-medium text-[#4F6B5E] sm:block">
@@ -217,13 +217,13 @@ export default function Navbar() {
           </nav>
 
           {/* Right: Actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? 'Switch to white light theme' : 'Switch to black dark theme'}
               title={theme === 'dark' ? 'Switch to White Theme' : 'Switch to Black Dark Theme'}
-              className="neu-btn flex h-10 w-10 items-center justify-center rounded-xl border border-[#DDE7E1] text-[#0B3B2E]"
+              className="neu-btn flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-[#DDE7E1] text-[#0B3B2E]"
             >
               {theme === 'dark' ? (
                 <Sun className="h-4.5 w-4.5 text-[#FBBF24]" />
@@ -237,7 +237,7 @@ export default function Navbar() {
               target="_blank"
               rel="noreferrer"
               title="Chat on WhatsApp"
-              className="neu-btn flex h-10 w-10 items-center justify-center rounded-xl border border-[#D4E8DC] text-[#15803D]"
+              className="neu-btn hidden sm:flex h-10 w-10 items-center justify-center rounded-xl border border-[#D4E8DC] text-[#15803D]"
             >
               <MessageCircle className="h-5 w-5" />
             </a>
@@ -248,9 +248,9 @@ export default function Navbar() {
                 onClick={() => setQuickSearchOpen((v) => !v)}
                 aria-label="Live plant search"
                 title="Quick search plants"
-                className="neu-btn flex h-10 w-10 items-center justify-center rounded-xl border border-[#DDE7E1] text-[#11221B]"
+                className="neu-btn flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-[#DDE7E1] text-[#11221B]"
               >
-                <Search className="h-5 w-5" />
+                <Search className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
               </button>
 
               {quickSearchOpen && (

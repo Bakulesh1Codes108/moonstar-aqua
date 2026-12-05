@@ -300,6 +300,16 @@ export default function AdminCustomersTab({ customers, pin, storeName, onRefresh
                       <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-extrabold text-[#B45309]">
                         Total Spent: {formatINR(cust.total_spent || 0)}
                       </span>
+                      {cust.email_verified ? (
+                        <span className="rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[10px] font-extrabold text-[#15803D]">
+                          ✓ Email Verified
+                        </span>
+                      ) : null}
+                      {cust.marketing_email_optin ? (
+                        <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-[10px] font-extrabold text-sky-900">
+                          📧 Marketing Opt-In
+                        </span>
+                      ) : null}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#436053]">
