@@ -114,6 +114,7 @@ export default function AdminPage() {
   const [promotions, setPromotions] = useState([]);
   const [promoForm, setPromoForm] = useState(EMPTY_PROMO);
   const [adminSettings, setAdminSettings] = useState({});
+  const [simDownResult, setSimDownResult] = useState(null);
 
   const verifyPin = async (candidate) => {
     const res = await fetch('/api/admin/login', {
@@ -476,6 +477,38 @@ export default function AdminPage() {
       showToast('Test reminder sent to your Telegram!');
     } else {
       showToast(data.error || 'Telegram test failed', 'error');
+    }
+  };
+
+  const handleAutoDetectTelegram = async () => {
+    const res = await fetch('/api/admin/telegram/auto-detect', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-pin': pin,
+      },
+      body: JSON.stringify({ botToken: adminSettings.telegram_bot_token || '' }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showToast(data.error || 'Could not detect Chat ID', 'error');
+      return;
+    }
+    setAdminSettings((prev) => ({ ...prev, telegram_chat_id: data.chat_id }));
+    showToast(`Linked Telegram ${data.userLabel} (${data.chat_id})!`);
+  };
+
+  const handleSimulateDownAlert = async () => {
+    const res = await fetch('/api/admin/telegram/simulate-down', {
+      method: 'POST',
+      headers: { 'x-admin-pin': pin },
+    });
+    const data = await res.json();
+    if (res.ok) {
+      setSimDownResult(data);
+      showToast('Simulated False-Alarm DOWN alert generated!');
+    } else {
+      showToast(data.error || 'Could not trigger simulated DOWN alert', 'error');
     }
   };
 
@@ -1521,21 +1554,63 @@ export default function AdminPage() {
               <div>
                 <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-[#0C4A6E]">
                   <Bell className="h-4 w-4 text-[#0284C7]" />
-                  Telegram Bot Alerts &amp; Packing Reminders (100% Free)
+                  Telegram Bot Up/Down &amp; Store Control (100% Free)
                 </h3>
                 <p className="text-[11px] text-[#0369A1]">
-                  Create a free bot with <strong>@BotFather</strong> &amp; get your Chat ID from{' '}
-                  <strong>@userinfobot</strong> on Telegram, paste below, and click Save Settings.
+                  Create a free bot with <strong>@BotFather</strong>, message <code>/start</code> to your bot on Telegram,
+                  then click <strong>Auto-Detect Chat ID</strong>. Commands from Telegram:{' '}
+                  <code>/status</code>, <code>/testdown</code>, <code>/downonly</code>, <code>/allalerts</code>, <code>/pause</code>, <code>/resume</code>.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleTestTelegram}
-                className="rounded-xl bg-[#0284C7] px-3.5 py-2 text-xs font-extrabold text-white hover:bg-[#0369A1]"
-              >
-                Test Telegram Alert
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleAutoDetectTelegram}
+                  className="rounded-xl border border-[#0284C7] bg-white px-3 py-2 text-xs font-extrabold text-[#0369A1] hover:bg-sky-50"
+                >
+                  Auto-Detect Chat ID
+                </button>
+                <button
+                  type="button"
+                  onClick={handleTestTelegram}
+                  className="rounded-xl bg-[#0284C7] px-3 py-2 text-xs font-extrabold text-white hover:bg-[#0369A1]"
+                >
+                  Test Connected Bot
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSimulateDownAlert}
+                  className="rounded-xl bg-[#B91C1C] px-3 py-2 text-xs font-extrabold text-white hover:bg-[#991B1B]"
+                >
+                  Simulate False DOWN Alert
+                </button>
+              </div>
             </div>
+
+            {simDownResult && (
+              <div className="rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] p-3.5 text-xs space-y-2">
+                <p className="font-extrabold text-[#991B1B]">
+                  🚨 Simulated False-Alarm DOWN Message Preview
+                </p>
+                <pre className="whitespace-pre-wrap rounded-lg bg-white p-2.5 font-mono text-[11px] text-[#7F1D1D] border border-[#FECACA]">
+                  {simDownResult.simulated_plain}
+                </pre>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#7F1D1D]">
+                  <span>
+                    Telegram: <strong>{simDownResult.sent_to?.telegram ? 'Sent LIVE ✓' : 'Preview only (connect Bot Token + Chat ID to auto-send)'}</strong> •{' '}
+                    WhatsApp API: <strong>{simDownResult.sent_to?.whatsapp_callmebot ? 'Sent LIVE ✓' : 'Preview ready'}</strong>
+                  </span>
+                  <a
+                    href={simDownResult.manual_whatsapp_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-extrabold text-[#15803D] underline"
+                  >
+                    Preview in WhatsApp →
+                  </a>
+                </div>
+              </div>
+            )}
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
@@ -1555,13 +1630,27 @@ export default function AdminPage() {
                   type="text"
                   value={adminSettings.telegram_chat_id || ''}
                   onChange={(e) => setAdminSettings({ ...adminSettings, telegram_chat_id: e.target.value })}
-                  placeholder="e.g. 987654321"
+                  placeholder="Send /start to bot & click Auto-Detect"
                   className="w-full rounded-xl border border-[#BAE6FD] bg-white px-3.5 py-2 text-sm"
                 />
               </div>
             </div>
 
             <div className="flex flex-wrap gap-4 pt-1">
+              <label className="flex items-center gap-2 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 text-xs font-extrabold text-rose-900">
+                <input
+                  type="checkbox"
+                  checked={String(adminSettings.telegram_down_only || 'false') === 'true'}
+                  onChange={(e) =>
+                    setAdminSettings({
+                      ...adminSettings,
+                      telegram_down_only: e.target.checked ? 'true' : 'false',
+                    })
+                  }
+                  className="accent-rose-700"
+                />
+                ONLY Critical UP/DOWN Alerts on Telegram (Mute Orders &amp; OTPs)
+              </label>
               <label className="flex items-center gap-2 text-xs font-bold text-[#0C4A6E]">
                 <input
                   type="checkbox"

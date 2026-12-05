@@ -122,11 +122,15 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;');
 }
 
-async function sendTelegramMessage(htmlText, settings) {
+async function sendTelegramMessage(htmlText, settings, opts = {}) {
+  const { isCriticalAlert = false } = opts;
   const token = String(settings?.telegram_bot_token || '').trim();
   const chatId = String(settings?.telegram_chat_id || '').trim();
   if (!token || !chatId) {
     return { skipped: true, reason: 'Telegram bot token or chat ID not configured' };
+  }
+  if (String(settings?.telegram_down_only || 'false') === 'true' && !isCriticalAlert) {
+    return { skipped: true, reason: 'Muted (telegram_down_only active)' };
   }
   try {
     const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
@@ -1438,18 +1442,110 @@ app.post('/api/otp/verify', (req, res) => {
 app.post('/api/admin/telegram/test', checkAdminAuth, async (_req, res) => {
   const settings = getSettingsObj();
   if (!settings.telegram_bot_token || !settings.telegram_chat_id) {
-    return res.status(400).json({ error: 'Please enter both Telegram Bot Token and Chat ID first, then save settings.' });
+    return res.status(400).json({ error: 'Please enter both Telegram Bot Token and Chat ID first (or click Auto-Detect after messaging /start).' });
   }
   const result = await sendTelegramMessage(
-    `🪷 <b>Test Reminder Connected!</b>\nYour store <b>${escapeHtml(
-      settings.store_name || 'Lotus Aquascapers'
-    )}</b> will now send instant free order, UTR payment, and packing reminders here.`,
-    settings
+    `🪷 <b>Test Reminder Connected!</b>\nStore: <b>${escapeHtml(
+      settings.store_name || 'MoonStar Cart Aqua'
+    )}</b>\nMode: ${
+      String(settings.telegram_down_only || 'false') === 'true'
+        ? '🚨 DOWN / UP Alerts Only'
+        : '📦 All Store + Down Alerts'
+    }\nCommands: /status • /testdown • /pause • /resume • /downonly`,
+    settings,
+    { isCriticalAlert: true }
   );
   if (!result.ok) {
     return res.status(400).json({ error: result.error || 'Telegram send failed' });
   }
   res.json({ ok: true });
+});
+
+app.post('/api/admin/telegram/auto-detect', checkAdminAuth, async (req, res) => {
+  const settings = getSettingsObj();
+  const token = String(req.body?.botToken || settings.telegram_bot_token || '').trim();
+  if (!token) {
+    return res.status(400).json({ error: 'Paste your Telegram Bot Token from @BotFather first.' });
+  }
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${token}/getUpdates?limit=25`);
+    const data = await r.json();
+    if (!data.ok) {
+      return res.status(400).json({ error: data.description || 'Invalid Telegram Bot Token' });
+    }
+    const messages = (data.result || []).map((u) => u.message || u.edited_message).filter(Boolean);
+    const latest = messages[messages.length - 1];
+    if (!latest?.chat?.id) {
+      return res.status(400).json({
+        error: 'No message found yet. Open your bot in Telegram, send /start, then click Auto-Detect again!',
+      });
+    }
+    const chatId = String(latest.chat.id);
+    const upsert = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+    upsert.run('telegram_bot_token', token);
+    upsert.run('telegram_chat_id', chatId);
+
+    const updatedSettings = getSettingsObj();
+    await sendTelegramMessage(
+      `✅ <b>MoonStar Cart Aqua Linked!</b>\nThis Telegram chat (<code>${chatId}</code>) is now activated.\n\nReply anytime:\n• /testdown — Simulate a false DOWN alert\n• /downonly — Only receive UP/DOWN alerts\n• /allalerts — Receive orders + DOWN alerts\n• /status — Live server health\n• /pause or /resume — Toggle orders`,
+      updatedSettings,
+      { isCriticalAlert: true }
+    ).catch(() => {});
+
+    res.json({
+      ok: true,
+      chat_id: chatId,
+      userLabel: latest.chat.username ? `@${latest.chat.username}` : latest.chat.first_name || chatId,
+    });
+  } catch (err) {
+    res.status(502).json({ error: `Could not reach Telegram API: ${err.message}` });
+  }
+});
+
+app.post('/api/admin/telegram/simulate-down', checkAdminAuth, async (_req, res) => {
+  const settings = getSettingsObj();
+  const ts = new Date().toISOString();
+  const storeName = settings.store_name || 'MoonStar Cart Aqua';
+  const waNum = String(settings.down_alert_whatsapp_number || '919619001470').replace(/\D/g, '');
+  const plain = `[FALSE ALARM TEST] ${storeName} appears DOWN! Local=502 | Public Tunnel=TIMEOUT (${ts}). Open /status to recheck or reply /pause.`;
+  const html = [
+    `🚨 <b>[FALSE ALARM TEST] ${escapeHtml(storeName)} DOWN Alert</b>`,
+    `<b>Local:</b> SIMULATED TIMEOUT (port 4000)`,
+    `<b>Public Link:</b> SIMULATED 502`,
+    `<b>Time:</b> ${escapeHtml(ts)}`,
+    '',
+    `Reply <code>/status</code> to check real server health or <code>/pause</code> to pause orders cleanly.`,
+  ].join('\n');
+
+  let telegramSent = false;
+  if (settings.telegram_bot_token && settings.telegram_chat_id) {
+    const tRes = await sendTelegramMessage(html, settings, { isCriticalAlert: true });
+    telegramSent = Boolean(tRes.ok);
+  }
+
+  let callmebotSent = false;
+  if (waNum && settings.callmebot_apikey) {
+    try {
+      const apiUrl = `https://api.callmebot.com/whatsapp.php?phone=${waNum}&text=${encodeURIComponent(
+        plain
+      )}&apikey=${encodeURIComponent(settings.callmebot_apikey.trim())}`;
+      const cRes = await fetch(apiUrl);
+      callmebotSent = cRes.ok;
+    } catch {
+      callmebotSent = false;
+    }
+  }
+
+  res.json({
+    ok: true,
+    simulated_plain: plain,
+    simulated_html: html,
+    sent_to: {
+      telegram: telegramSent,
+      whatsapp_callmebot: callmebotSent,
+    },
+    manual_whatsapp_url: `https://api.whatsapp.com/send?phone=${waNum}&text=${encodeURIComponent(plain)}`,
+  });
 });
 
 app.post('/api/admin/telegram/remind', checkAdminAuth, async (req, res) => {

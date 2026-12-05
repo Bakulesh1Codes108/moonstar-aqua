@@ -32,6 +32,7 @@ export function ensureSeedData() {
     otp_webhook_url: '',
     telegram_bot_token: '',
     telegram_chat_id: '',
+    telegram_down_only: 'false',
     telegram_notify_orders: 'true',
     telegram_notify_utr: 'true',
     telegram_notify_otp: 'true',

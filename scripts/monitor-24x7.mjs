@@ -1,43 +1,52 @@
 #!/usr/bin/env node
 /**
- * 24x7 Up/Down Uptime Monitor for MoonStar Cart Aqua
+ * 24x7 Up/Down Uptime Monitor + 2-Way Telegram Command Listener for MoonStar Cart Aqua
  * Checks local server (/api/health) and optional public Cloudflare Tunnel URL every 60s.
- * Sends alerts on DOWN/RECOVERY to:
- *   1) Owner WhatsApp (919619001470) via CallMeBot Free WhatsApp API (when callmebot_apikey is configured)
- *   2) Telegram Bot (when configured)
- *   3) macOS Notification Center banner (always active on Mac!)
+ * Supports Telegram Bot commands from owner chat:
+ *   /start | /activate -> Link & activate Telegram chat ID automatically
+ *   /status            -> Live uptime, memory & pause status
+ *   /testdown          -> Trigger a simulated false-alarm DOWN message immediately
+ *   /downonly          -> Mute order/OTP pings so Telegram ONLY sends DOWN/UP alerts
+ *   /allalerts         -> Re-enable all order & alert pings on Telegram
+ *   /pause | /resume   -> Toggle "Orders Are Paused" store notice from Telegram
  *
  * Usage:
  *   node scripts/monitor-24x7.mjs --url=https://armor-fastest-rarely-battle.trycloudflare.com
+ *   node scripts/monitor-24x7.mjs --test-down
  */
 import { execFile } from 'node:child_process';
 import { db } from '../server/db.js';
 
 const args = process.argv.slice(2);
 const urlArg = args.find((a) => a.startsWith('--url='));
+const testDownMode = args.includes('--test-down');
 const publicUrl = urlArg ? urlArg.split('=')[1] : '';
 const localHealth = 'http://localhost:4000/api/health';
 const intervalMs = 60_000;
 
 let wasDown = false;
+let lastUpdateOffset = 0;
 
-function getAlertSettings() {
-  const rows = db
-    .prepare(
-      "SELECT key, value FROM settings WHERE key IN ('telegram_bot_token', 'telegram_chat_id', 'down_alert_whatsapp_number', 'callmebot_apikey')"
-    )
-    .all();
+function getSettingsMap() {
+  const rows = db.prepare('SELECT key, value FROM settings').all();
   const map = {};
   for (const r of rows) map[r.key] = r.value;
   return map;
+}
+
+function setSetting(key, value) {
+  db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(
+    key,
+    String(value)
+  );
 }
 
 function macNotify(title, message) {
   execFile('osascript', ['-e', `display notification "${message.replace(/"/g, '')}" with title "${title.replace(/"/g, '')}"`], () => {});
 }
 
-async function sendAlerts(plainText, htmlText) {
-  const cfg = getAlertSettings();
+async function sendAlerts(plainText, htmlText, overrideChatId = null) {
+  const cfg = getSettingsMap();
   macNotify('MoonStar Cart Aqua Monitor', plainText);
 
   const waNum = String(cfg.down_alert_whatsapp_number || '919619001470').replace(/\D/g, '');
@@ -49,19 +58,20 @@ async function sendAlerts(plainText, htmlText) {
       )}&apikey=${encodeURIComponent(callmebotKey)}`;
       await fetch(apiUrl);
     } catch {
-      // ignore during outage
+      // ignore
     }
   }
 
-  if (cfg.telegram_bot_token && cfg.telegram_chat_id) {
+  const targetChat = overrideChatId || cfg.telegram_chat_id;
+  if (cfg.telegram_bot_token && targetChat) {
     try {
       await fetch(`https://api.telegram.org/bot${cfg.telegram_bot_token}/sendMessage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chat_id: cfg.telegram_chat_id, text: htmlText, parse_mode: 'HTML' }),
+        body: JSON.stringify({ chat_id: targetChat, text: htmlText, parse_mode: 'HTML' }),
       });
     } catch {
-      // ignore during outage
+      // ignore
     }
   }
 }
@@ -81,6 +91,85 @@ async function pingTarget(url) {
   }
 }
 
+async function triggerSimulatedDown(targetChatId = null) {
+  const ts = new Date().toISOString();
+  const plain = `[FALSE ALARM TEST] MoonStar Cart Aqua appears DOWN! Local=502 | Public=TIMEOUT (${ts}). Reply /status to recheck.`;
+  const html = `🚨 <b>[FALSE ALARM TEST] MoonStar Cart Aqua DOWN Alert</b>\nLocal: SIMULATED TIMEOUT\nPublic URL: SIMULATED 502\nTime: ${ts}\n\nCommands: /status • /downonly • /allalerts • /pause • /resume`;
+  await sendAlerts(plain, html, targetChatId);
+  return { plain, html };
+}
+
+async function pollTelegramCommands() {
+  const cfg = getSettingsMap();
+  const token = String(cfg.telegram_bot_token || '').trim();
+  if (!token) return;
+
+  try {
+    const res = await fetch(
+      `https://api.telegram.org/bot${token}/getUpdates?limit=15&offset=${lastUpdateOffset}`
+    );
+    const data = await res.json();
+    if (!data.ok || !Array.isArray(data.result)) return;
+
+    for (const upd of data.result) {
+      lastUpdateOffset = Math.max(lastUpdateOffset, Number(upd.update_id) + 1);
+      const msg = upd.message || upd.edited_message;
+      if (!msg?.text || !msg?.chat?.id) continue;
+
+      const chatId = String(msg.chat.id);
+      const text = msg.text.trim().toLowerCase();
+
+      if (text.startsWith('/start') || text.startsWith('/activate')) {
+        setSetting('telegram_chat_id', chatId);
+        await sendAlerts(
+          'Telegram Bot linked to MoonStar Cart Aqua!',
+          `✅ <b>MoonStar Cart Aqua Activated!</b>\nYour Chat ID (<code>${chatId}</code>) is connected.\n\nSend:\n• <code>/downonly</code> — ONLY UP/DOWN alerts\n• <code>/testdown</code> — Send false-alarm DOWN test\n• <code>/status</code> — Live site health\n• <code>/pause</code> / <code>/resume</code> — Toggle orders`,
+          chatId
+        );
+      } else if (cfg.telegram_chat_id && chatId !== String(cfg.telegram_chat_id)) {
+        continue;
+      } else if (text.startsWith('/testdown')) {
+        await triggerSimulatedDown(chatId);
+      } else if (text.startsWith('/downonly')) {
+        setSetting('telegram_down_only', 'true');
+        await sendAlerts(
+          'Telegram switched to DOWN/UP ALERTS ONLY.',
+          '🚨 <b>DOWN / UP Alerts ONLY Enabled</b>\nOrder &amp; OTP notifications are muted on Telegram; you will ONLY see critical DOWN/UP alerts here.',
+          chatId
+        );
+      } else if (text.startsWith('/allalerts')) {
+        setSetting('telegram_down_only', 'false');
+        await sendAlerts(
+          'All Telegram alerts re-enabled.',
+          '📦 <b>All Store Alerts Re-Enabled</b>\nOrders, OTPs, and UP/DOWN alerts will all notify here.',
+          chatId
+        );
+      } else if (text.startsWith('/pause')) {
+        setSetting('store_paused', 'true');
+        await sendAlerts('Store orders PAUSED via Telegram.', '⏸️ <b>Store Orders PAUSED</b> via Telegram command.', chatId);
+      } else if (text.startsWith('/resume') || text.startsWith('/active')) {
+        setSetting('store_paused', 'false');
+        await sendAlerts('Store orders RESUMED via Telegram.', '▶️ <b>Store Orders RESUMED</b> live via Telegram command.', chatId);
+      } else if (text.startsWith('/status')) {
+        const local = await pingTarget(localHealth);
+        const pub = publicUrl ? await pingTarget(`${publicUrl.replace(/\/$/, '')}/api/health`) : null;
+        const freshCfg = getSettingsMap();
+        await sendAlerts(
+          `Status: Local=${local.ok ? 'UP' : 'DOWN'} Public=${pub ? (pub.ok ? 'UP' : 'DOWN') : 'N/A'}`,
+          `🪷 <b>MoonStar Cart Aqua Health</b>\nLocal: ${local.ok ? `✅ UP (${local.ms}ms)` : '🚨 DOWN'}\n${
+            pub ? `Public URL: ${pub.ok ? `✅ UP (${pub.ms}ms)` : '🚨 DOWN'}\n` : ''
+          }Orders: ${freshCfg.store_paused === 'true' ? '⏸️ Paused' : '🟢 Live'}\nTelegram Mode: ${
+            freshCfg.telegram_down_only === 'true' ? '🚨 Down/Up Only' : '📦 All Alerts'
+          }`,
+          chatId
+        );
+      }
+    }
+  } catch {
+    // retry next poll
+  }
+}
+
 async function checkOnce() {
   const local = await pingTarget(localHealth);
   const pub = publicUrl ? await pingTarget(`${publicUrl.replace(/\/$/, '')}/api/health`) : null;
@@ -96,7 +185,6 @@ async function checkOnce() {
       pub ? `Public URL: ${pub.ok ? 'UP' : 'DOWN'} (${pub.status})\n` : ''
     }Time: ${ts}`;
     console.error(`[${ts}] DOWN:`, local, pub);
-    console.error(`Manual WhatsApp link: https://api.whatsapp.com/send?phone=919619001470&text=${encodeURIComponent(plain)}`);
     await sendAlerts(plain, html);
   } else if (healthy && wasDown) {
     wasDown = false;
@@ -108,6 +196,16 @@ async function checkOnce() {
   }
 }
 
-console.log(`Monitoring ${localHealth}${publicUrl ? ` + ${publicUrl}` : ''} every ${intervalMs / 1000}s (WhatsApp alert target: 919619001470)...`);
-checkOnce();
-setInterval(checkOnce, intervalMs);
+if (testDownMode) {
+  triggerSimulatedDown().then((res) => {
+    console.log('Simulated DOWN alert dispatched:\n', res.plain);
+    process.exit(0);
+  });
+} else {
+  console.log(
+    `Monitoring ${localHealth}${publicUrl ? ` + ${publicUrl}` : ''} every ${intervalMs / 1000}s + Telegram commands every 6s...`
+  );
+  checkOnce();
+  setInterval(checkOnce, intervalMs);
+  setInterval(pollTelegramCommands, 6000);
+}
