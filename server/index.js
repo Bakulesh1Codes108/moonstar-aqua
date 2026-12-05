@@ -511,17 +511,20 @@ app.post('/api/orders', checkoutLimiter, (req, res) => {
     marketing_email_optin ? 1 : 0
   );
 
-  // Upsert customer CRM profile with contact details, address, order count & total amount
+  // Upsert customer CRM profile with contact details, platform classification, address, order count & total amount
   const phoneDigits = String(customer_phone || '').replace(/\D/g, '');
   const custKey = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : customer_phone.trim();
+  const traffic = classifyTrafficSignal(req);
+  const reqAuthProvider = String(req.body?.auth_platform || '').trim();
   if (custKey) {
     const existingCust = db.prepare('SELECT id FROM customers WHERE phone = ?').get(custKey);
     const nowIso = new Date().toISOString();
     const marketingFlag = marketing_email_optin ? 1 : 0;
+    const platformLabel = reqAuthProvider || (emailVerified ? 'email_otp' : 'WhatsApp Direct');
     if (!existingCust) {
       db.prepare(`
-        INSERT INTO customers (phone, name, email, address_line, city, state, pincode, total_orders, total_spent, email_verified, marketing_email_optin, last_order_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)
+        INSERT INTO customers (phone, name, email, address_line, city, state, pincode, total_orders, total_spent, email_verified, marketing_email_optin, auth_platform, traffic_type, user_agent, last_order_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         custKey,
         customer_name.trim(),
@@ -533,6 +536,9 @@ app.post('/api/orders', checkoutLimiter, (req, res) => {
         grandTotal,
         emailVerified,
         marketingFlag,
+        platformLabel,
+        traffic.trafficType,
+        traffic.userAgent,
         nowIso,
         nowIso
       );
@@ -549,6 +555,9 @@ app.post('/api/orders', checkoutLimiter, (req, res) => {
             total_spent = total_spent + ?,
             email_verified = CASE WHEN ? = 1 THEN 1 ELSE email_verified END,
             marketing_email_optin = CASE WHEN ? = 1 THEN 1 ELSE marketing_email_optin END,
+            auth_platform = CASE WHEN COALESCE(auth_platform, '') IN ('', 'WhatsApp Direct') THEN ? ELSE auth_platform END,
+            traffic_type = ?,
+            user_agent = COALESCE(NULLIF(?, ''), user_agent),
             last_order_at = ?,
             updated_at = ?
         WHERE id = ?
@@ -562,6 +571,9 @@ app.post('/api/orders', checkoutLimiter, (req, res) => {
         grandTotal,
         emailVerified,
         marketingFlag,
+        platformLabel,
+        traffic.trafficType,
+        traffic.userAgent,
         nowIso,
         nowIso,
         existingCust.id
@@ -1238,7 +1250,7 @@ app.post('/api/admin/customers', checkAdminAuth, (req, res) => {
     db.prepare(`
       UPDATE customers
       SET name = ?, email = ?, address_line = ?, city = ?, state = ?, pincode = ?,
-          tags = ?, remarks = ?, review_note = ?, updated_at = ?
+          tags = ?, remarks = ?, review_note = ?, auth_platform = ?, traffic_type = ?, updated_at = ?
       WHERE id = ?
     `).run(
       b.name.trim(),
@@ -1250,6 +1262,8 @@ app.post('/api/admin/customers', checkAdminAuth, (req, res) => {
       String(b.tags || '').trim(),
       String(b.remarks || '').trim(),
       String(b.review_note || '').trim(),
+      String(b.auth_platform || 'WhatsApp Direct').trim(),
+      String(b.traffic_type || 'Human Verified').trim(),
       nowIso,
       existing.id
     );
@@ -1259,8 +1273,8 @@ app.post('/api/admin/customers', checkAdminAuth, (req, res) => {
 
   const info = db
     .prepare(`
-      INSERT INTO customers (phone, name, email, address_line, city, state, pincode, tags, remarks, review_note, last_order_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO customers (phone, name, email, address_line, city, state, pincode, tags, remarks, review_note, auth_platform, traffic_type, last_order_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
     .run(
       key,
@@ -1273,6 +1287,8 @@ app.post('/api/admin/customers', checkAdminAuth, (req, res) => {
       String(b.tags || '').trim(),
       String(b.remarks || '').trim(),
       String(b.review_note || '').trim(),
+      String(b.auth_platform || 'WhatsApp Direct').trim(),
+      String(b.traffic_type || 'Human Verified').trim(),
       nowIso,
       nowIso
     );
@@ -1289,7 +1305,7 @@ app.put('/api/admin/customers/:id', checkAdminAuth, (req, res) => {
   db.prepare(`
     UPDATE customers
     SET name = ?, phone = ?, email = ?, address_line = ?, city = ?, state = ?, pincode = ?,
-        tags = ?, remarks = ?, review_note = ?, updated_at = ?
+        tags = ?, remarks = ?, review_note = ?, auth_platform = ?, traffic_type = ?, updated_at = ?
     WHERE id = ?
   `).run(
     b.name !== undefined ? String(b.name).trim() : existing.name,
@@ -1302,6 +1318,8 @@ app.put('/api/admin/customers/:id', checkAdminAuth, (req, res) => {
     b.tags !== undefined ? String(b.tags).trim() : existing.tags,
     b.remarks !== undefined ? String(b.remarks).trim() : existing.remarks,
     b.review_note !== undefined ? String(b.review_note).trim() : existing.review_note,
+    b.auth_platform !== undefined ? String(b.auth_platform).trim() : existing.auth_platform || 'WhatsApp Direct',
+    b.traffic_type !== undefined ? String(b.traffic_type).trim() : existing.traffic_type || 'Human Verified',
     new Date().toISOString(),
     id
   );
@@ -1316,8 +1334,104 @@ app.delete('/api/admin/customers/:id', checkAdminAuth, (req, res) => {
 });
 
 // =========================================================
-// VERIFIED REVIEWER ACCOUNTS (Google / Facebook / Free Email OTP) & AMAZON-STYLE REVIEWS
+// VERIFIED REVIEWER ACCOUNTS (Google / Facebook / Telegram / Phone / Email) & AI TRAFFIC CLASSIFICATION
 // =========================================================
+function classifyTrafficSignal(req) {
+  const ua = String(req.get('user-agent') || '').slice(0, 260);
+  const lower = ua.toLowerCase();
+  const explicitAgentHeader = String(req.headers['x-ai-agent'] || '').trim();
+  const botPatterns = [
+    'gptbot',
+    'chatgpt',
+    'oai-searchbot',
+    'claudebot',
+    'anthropic',
+    'perplexity',
+    'google-extended',
+    'curl/',
+    'wget/',
+    'python-requests',
+    'aiohttp',
+    'axios/',
+    'node-fetch',
+    'undici',
+    'playwright',
+    'puppeteer',
+    'selenium',
+    'headlesschrome',
+    'phantomjs',
+    'bot',
+    'crawler',
+    'spider',
+  ];
+  const isAutomated = Boolean(explicitAgentHeader) || !ua || botPatterns.some((p) => lower.includes(p));
+  return {
+    trafficType: isAutomated ? 'AI Agent / Automated' : 'Human Verified',
+    userAgent: ua,
+  };
+}
+
+function syncVerifiedAccountToCustomerCrm(account, { phone = '', email = '', provider = 'email', trafficType = 'Human Verified', userAgent = '' }) {
+  const cleanEmail = String(email || account?.email || '').trim().toLowerCase();
+  const cleanPhone = String(phone || account?.phone || '').replace(/\D/g, '').slice(-10);
+  const crmKey = cleanPhone || cleanEmail || `${provider}:${account?.id || Date.now()}`;
+  const nowIso = new Date().toISOString();
+  const platformTag = `Auth: ${provider}`;
+  let existing = cleanPhone ? db.prepare('SELECT * FROM customers WHERE phone = ?').get(cleanPhone) : null;
+  if (!existing && cleanEmail) {
+    existing = db.prepare('SELECT * FROM customers WHERE LOWER(email) = ?').get(cleanEmail);
+  }
+  if (!existing) {
+    existing = db.prepare('SELECT * FROM customers WHERE phone = ?').get(crmKey);
+  }
+
+  if (!existing) {
+    db.prepare(`
+      INSERT INTO customers (phone, name, email, tags, email_verified, auth_platform, traffic_type, user_agent, last_order_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      crmKey,
+      account?.name || 'Verified Customer',
+      cleanEmail.endsWith('.local') ? '' : cleanEmail,
+      platformTag,
+      provider === 'email' || provider === 'google' ? 1 : 0,
+      provider,
+      trafficType,
+      userAgent,
+      nowIso,
+      nowIso
+    );
+  } else {
+    const existingTags = String(existing.tags || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (!existingTags.includes(platformTag)) existingTags.push(platformTag);
+    db.prepare(`
+      UPDATE customers
+      SET name = COALESCE(NULLIF(?, ''), name),
+          email = COALESCE(NULLIF(?, ''), email),
+          tags = ?,
+          auth_platform = ?,
+          traffic_type = ?,
+          user_agent = COALESCE(NULLIF(?, ''), user_agent),
+          email_verified = CASE WHEN ? IN ('email', 'google') THEN 1 ELSE email_verified END,
+          updated_at = ?
+      WHERE id = ?
+    `).run(
+      account?.name || '',
+      cleanEmail.endsWith('.local') ? '' : cleanEmail,
+      existingTags.join(', '),
+      provider,
+      trafficType,
+      userAgent,
+      provider,
+      nowIso,
+      existing.id
+    );
+  }
+}
+
 function getHmacSecret() {
   const pin = getSettingsObj().admin_pin || 'lotus123';
   return crypto.createHash('sha256').update(`moonstar-cart-aqua:${pin}`).digest('hex');
@@ -1350,10 +1464,22 @@ function requireVerifiedAccount(req, res, next) {
   const token = String(req.headers['x-account-token'] || '');
   const account = parseAccountToken(token);
   if (!account) {
-    return res.status(401).json({ error: 'Verify via Email, Google, or Facebook first to post photos, videos & reviews.' });
+    return res.status(401).json({ error: 'Verify via Google, Telegram, Phone OTP, Email OTP, or Facebook first.' });
   }
   req.verifiedAccount = account;
   next();
+}
+
+function publicAccountShape(account) {
+  return {
+    id: account.id,
+    name: account.name,
+    email: account.email,
+    phone: account.phone || '',
+    auth_provider: account.auth_provider,
+    telegram_username: account.telegram_username || '',
+    traffic_type: account.traffic_type || 'Human Verified',
+  };
 }
 
 app.get('/api/auth/me', (req, res) => {
@@ -1361,7 +1487,7 @@ app.get('/api/auth/me', (req, res) => {
   if (!account) return res.json({ authenticated: false, account: null });
   res.json({
     authenticated: true,
-    account: { id: account.id, name: account.name, email: account.email, auth_provider: account.auth_provider },
+    account: publicAccountShape(account),
   });
 });
 
@@ -1376,19 +1502,143 @@ app.post('/api/auth/email-verify-account', verificationLimiter, (req, res) => {
   if (!row || row.code !== code || Date.now() > Number(row.expires_at)) {
     return res.status(400).json({ error: 'Invalid or expired email verification code.' });
   }
+  const traffic = classifyTrafficSignal(req);
+  const nowIso = new Date().toISOString();
   db.prepare('UPDATE email_codes SET verified = 1 WHERE id = ?').run(row.id);
   db.prepare(`
-    INSERT INTO customer_accounts (name, email, auth_provider, verified)
-    VALUES (?, ?, 'email', 1)
-    ON CONFLICT(email) DO UPDATE SET name = excluded.name, verified = 1
-  `).run(name, email);
+    INSERT INTO customer_accounts (name, email, auth_provider, verified, traffic_type, user_agent, last_seen_at)
+    VALUES (?, ?, 'email', 1, ?, ?, ?)
+    ON CONFLICT(email) DO UPDATE SET name = excluded.name, auth_provider = 'email', verified = 1, traffic_type = excluded.traffic_type, user_agent = excluded.user_agent, last_seen_at = excluded.last_seen_at
+  `).run(name, email, traffic.trafficType, traffic.userAgent, nowIso);
   const account = db.prepare('SELECT * FROM customer_accounts WHERE email = ?').get(email);
+  syncVerifiedAccountToCustomerCrm(account, { email, provider: 'email', ...traffic });
   const token = signAccountToken(account);
+  res.json({ ok: true, token, account: publicAccountShape(account) });
+});
+
+app.post('/api/auth/phone-verify-account', verificationLimiter, (req, res) => {
+  const name = String(req.body?.name || '').trim();
+  const rawPhone = String(req.body?.phone || '').trim();
+  const code = String(req.body?.code || '').trim();
+  const phone = normalizeOtpPhone(rawPhone);
+  if (!name || !phone || !code) {
+    return res.status(400).json({ error: 'Name, valid 10-digit mobile number, and 6-digit OTP are required.' });
+  }
+  const row = db
+    .prepare('SELECT * FROM otp_codes WHERE phone = ? AND verified = 0 ORDER BY id DESC LIMIT 1')
+    .get(phone);
+  if (!row || row.code !== code || Date.now() > Number(row.expires_at)) {
+    return res.status(400).json({ error: 'Invalid or expired mobile OTP code.' });
+  }
+  const traffic = classifyTrafficSignal(req);
+  const nowIso = new Date().toISOString();
+  const syntheticEmail = `phone_${phone}@phone.local`;
+  db.prepare('UPDATE otp_codes SET verified = 1 WHERE id = ?').run(row.id);
+  db.prepare(`
+    INSERT INTO customer_accounts (name, email, phone, auth_provider, verified, traffic_type, user_agent, last_seen_at)
+    VALUES (?, ?, ?, 'phone', 1, ?, ?, ?)
+    ON CONFLICT(email) DO UPDATE SET name = excluded.name, phone = excluded.phone, auth_provider = 'phone', verified = 1, traffic_type = excluded.traffic_type, user_agent = excluded.user_agent, last_seen_at = excluded.last_seen_at
+  `).run(name, syntheticEmail, phone, traffic.trafficType, traffic.userAgent, nowIso);
+  const account = db.prepare('SELECT * FROM customer_accounts WHERE email = ?').get(syntheticEmail);
+  syncVerifiedAccountToCustomerCrm(account, { phone, provider: 'phone', ...traffic });
+  const token = signAccountToken(account);
+  res.json({ ok: true, token, account: publicAccountShape(account) });
+});
+
+app.post('/api/auth/telegram-start', verificationLimiter, async (req, res) => {
+  const settings = getSettingsObj();
+  const name = String(req.body?.name || '').trim();
+  const botToken = String(settings.telegram_bot_token || '').trim();
+  let botUsername = String(settings.telegram_bot_username || '').replace(/^@/, '').trim();
+
+  if (botToken && !botUsername) {
+    try {
+      const meRes = await fetch(`https://api.telegram.org/bot${botToken}/getMe`);
+      const meData = await meRes.json();
+      if (meData.ok && meData.result?.username) {
+        botUsername = meData.result.username;
+        db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+          .run('telegram_bot_username', botUsername);
+      }
+    } catch {
+      // ignore offline getMe failure
+    }
+  }
+
+  const token = crypto.randomBytes(6).toString('hex');
+  db.prepare('INSERT INTO telegram_auth_sessions (token, name, status, expires_at) VALUES (?, ?, ?, ?)')
+    .run(token, name, 'PENDING', Date.now() + 10 * 60 * 1000);
+
+  if (!botToken || !botUsername) {
+    return res.status(400).json({
+      error: 'Telegram Bot Token is not configured in Admin yet. Add it under Store Settings to enable 1-tap Telegram Bot login, or verify via Email / Phone OTP right here!',
+    });
+  }
+
   res.json({
     ok: true,
     token,
-    account: { id: account.id, name: account.name, email: account.email, auth_provider: account.auth_provider },
+    botUsername,
+    deepLink: `https://t.me/${botUsername}?start=auth_${token}`,
   });
+});
+
+app.post('/api/auth/telegram-poll', async (req, res) => {
+  const sessionToken = String(req.body?.token || '').trim();
+  if (!sessionToken) return res.status(400).json({ error: 'Telegram session token required.' });
+  let sess = db.prepare('SELECT * FROM telegram_auth_sessions WHERE token = ?').get(sessionToken);
+  if (!sess || Date.now() > Number(sess.expires_at)) {
+    return res.status(400).json({ error: 'Telegram verification link expired. Start a fresh one.' });
+  }
+
+  // Fallback check via getUpdates if monitor-24x7 script is not running
+  const settings = getSettingsObj();
+  if (sess.status !== 'VERIFIED' && settings.telegram_bot_token) {
+    try {
+      const updRes = await fetch(`https://api.telegram.org/bot${settings.telegram_bot_token}/getUpdates?limit=30`);
+      const updData = await updRes.json();
+      if (updData.ok && Array.isArray(updData.result)) {
+        for (const u of updData.result) {
+          const msg = u.message || u.edited_message;
+          if (!msg?.text || !msg?.chat?.id) continue;
+          if (msg.text.trim().toLowerCase().includes(`auth_${sessionToken.toLowerCase()}`)) {
+            const tgId = String(msg.chat.id);
+            const tgUsername = msg.from?.username ? `@${msg.from.username}` : '';
+            const tgName = [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' ') || tgUsername || `Telegram-${tgId}`;
+            db.prepare(`
+              UPDATE telegram_auth_sessions
+              SET status = 'VERIFIED', telegram_id = ?, telegram_username = ?, name = COALESCE(NULLIF(name, ''), ?)
+              WHERE token = ?
+            `).run(tgId, tgUsername, tgName, sessionToken);
+            sess = db.prepare('SELECT * FROM telegram_auth_sessions WHERE token = ?').get(sessionToken);
+            break;
+          }
+        }
+      }
+    } catch {
+      // ignore transient polling failure
+    }
+  }
+
+  if (sess.status !== 'VERIFIED' || !sess.telegram_id) {
+    return res.json({ verified: false });
+  }
+
+  const traffic = classifyTrafficSignal(req);
+  const nowIso = new Date().toISOString();
+  const displayName = String(req.body?.name || sess.name || sess.telegram_username || `Telegram ${sess.telegram_id}`).trim();
+  const syntheticEmail = `tg_${sess.telegram_id}@telegram.local`;
+
+  db.prepare(`
+    INSERT INTO customer_accounts (name, email, telegram_id, telegram_username, auth_provider, verified, traffic_type, user_agent, last_seen_at)
+    VALUES (?, ?, ?, ?, 'telegram', 1, ?, ?, ?)
+    ON CONFLICT(email) DO UPDATE SET name = excluded.name, telegram_id = excluded.telegram_id, telegram_username = excluded.telegram_username, auth_provider = 'telegram', verified = 1, traffic_type = excluded.traffic_type, user_agent = excluded.user_agent, last_seen_at = excluded.last_seen_at
+  `).run(displayName, syntheticEmail, sess.telegram_id, sess.telegram_username || '', traffic.trafficType, traffic.userAgent, nowIso);
+
+  const account = db.prepare('SELECT * FROM customer_accounts WHERE email = ?').get(syntheticEmail);
+  syncVerifiedAccountToCustomerCrm(account, { email: syntheticEmail, provider: 'telegram', ...traffic });
+  const authToken = signAccountToken(account);
+  res.json({ verified: true, token: authToken, account: publicAccountShape(account) });
 });
 
 app.post('/api/auth/social-verify', verificationLimiter, async (req, res) => {
@@ -1420,18 +1670,17 @@ app.post('/api/auth/social-verify', verificationLimiter, async (req, res) => {
       name = String(data.name || 'Facebook Customer');
     }
 
+    const traffic = classifyTrafficSignal(req);
+    const nowIso = new Date().toISOString();
     db.prepare(`
-      INSERT INTO customer_accounts (name, email, auth_provider, verified)
-      VALUES (?, ?, ?, 1)
-      ON CONFLICT(email) DO UPDATE SET name = excluded.name, auth_provider = excluded.auth_provider, verified = 1
-    `).run(name, email, provider);
+      INSERT INTO customer_accounts (name, email, auth_provider, verified, traffic_type, user_agent, last_seen_at)
+      VALUES (?, ?, ?, 1, ?, ?, ?)
+      ON CONFLICT(email) DO UPDATE SET name = excluded.name, auth_provider = excluded.auth_provider, verified = 1, traffic_type = excluded.traffic_type, user_agent = excluded.user_agent, last_seen_at = excluded.last_seen_at
+    `).run(name, email, provider, traffic.trafficType, traffic.userAgent, nowIso);
     const account = db.prepare('SELECT * FROM customer_accounts WHERE email = ?').get(email);
+    syncVerifiedAccountToCustomerCrm(account, { email, provider, ...traffic });
     const token = signAccountToken(account);
-    res.json({
-      ok: true,
-      token,
-      account: { id: account.id, name: account.name, email: account.email, auth_provider: account.auth_provider },
-    });
+    res.json({ ok: true, token, account: publicAccountShape(account) });
   } catch (err) {
     res.status(502).json({ error: `Social auth check failed: ${err.message}` });
   }
@@ -1905,6 +2154,261 @@ app.put('/api/admin/settings', checkAdminAuth, (req, res) => {
     }
   }
   res.json(getSettingsObj());
+});
+
+// =========================================================
+// MODULAR BLOG API (SEO + AI Agent Publishing Ready)
+// =========================================================
+app.get('/api/blog', (req, res) => {
+  const q = String(req.query.q || '').trim().toLowerCase();
+  const cat = String(req.query.category || '').trim();
+  const rows = db.prepare('SELECT * FROM blog_posts WHERE published = 1 ORDER BY id DESC').all();
+  const filtered = rows.filter((p) => {
+    if (cat && cat !== 'All' && p.category !== cat) return false;
+    if (!q) return true;
+    return [p.title, p.excerpt, p.content, p.tags, p.region_focus, p.category]
+      .filter(Boolean)
+      .some((v) => String(v).toLowerCase().includes(q));
+  });
+  res.json(filtered);
+});
+
+app.get('/api/blog/:slug', (req, res) => {
+  const slug = String(req.params.slug || '').trim();
+  const row = db.prepare('SELECT * FROM blog_posts WHERE slug = ? AND published = 1').get(slug);
+  if (!row) return res.status(404).json({ error: 'Article not found' });
+  res.json(row);
+});
+
+app.get('/api/admin/blog', checkAdminAuth, (_req, res) => {
+  res.json(db.prepare('SELECT * FROM blog_posts ORDER BY id DESC').all());
+});
+
+app.post('/api/admin/blog', checkAdminAuth, (req, res) => {
+  const b = req.body || {};
+  const title = String(b.title || '').trim();
+  const content = String(b.content || '').trim();
+  if (!title || !content) {
+    return res.status(400).json({ error: 'Article title and content are required.' });
+  }
+  const baseSlug = slugify(b.slug || title) || `post-${Date.now()}`;
+  let slug = baseSlug;
+  let counter = 2;
+  while (db.prepare('SELECT 1 FROM blog_posts WHERE slug = ?').get(slug)) {
+    slug = `${baseSlug}-${counter++}`;
+  }
+  const nowIso = new Date().toISOString();
+  const info = db.prepare(`
+    INSERT INTO blog_posts (slug, title, excerpt, content, category, tags, region_focus, cover_image, author_name, published, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    slug,
+    title,
+    String(b.excerpt || content.slice(0, 180)).trim(),
+    content,
+    String(b.category || 'Aquascaping Guides').trim(),
+    String(b.tags || '').trim(),
+    String(b.region_focus || 'India & NRIs (Dubai / Qatar)').trim(),
+    String(b.cover_image || '').trim(),
+    String(b.author_name || 'MoonStar Cart Aqua Nursery').trim(),
+    b.published === false ? 0 : 1,
+    nowIso
+  );
+  res.status(201).json(db.prepare('SELECT * FROM blog_posts WHERE id = ?').get(Number(info.lastInsertRowid)));
+});
+
+app.put('/api/admin/blog/:id', checkAdminAuth, (req, res) => {
+  const id = Number(req.params.id);
+  const existing = db.prepare('SELECT * FROM blog_posts WHERE id = ?').get(id);
+  if (!existing) return res.status(404).json({ error: 'Article not found' });
+  const b = req.body || {};
+  db.prepare(`
+    UPDATE blog_posts
+    SET title = ?, excerpt = ?, content = ?, category = ?, tags = ?, region_focus = ?, cover_image = ?, published = ?, updated_at = ?
+    WHERE id = ?
+  `).run(
+    b.title !== undefined ? String(b.title).trim() : existing.title,
+    b.excerpt !== undefined ? String(b.excerpt).trim() : existing.excerpt,
+    b.content !== undefined ? String(b.content).trim() : existing.content,
+    b.category !== undefined ? String(b.category).trim() : existing.category,
+    b.tags !== undefined ? String(b.tags).trim() : existing.tags,
+    b.region_focus !== undefined ? String(b.region_focus).trim() : existing.region_focus,
+    b.cover_image !== undefined ? String(b.cover_image).trim() : existing.cover_image,
+    b.published !== undefined ? (b.published ? 1 : 0) : existing.published,
+    new Date().toISOString(),
+    id
+  );
+  res.json(db.prepare('SELECT * FROM blog_posts WHERE id = ?').get(id));
+});
+
+app.delete('/api/admin/blog/:id', checkAdminAuth, (req, res) => {
+  const id = Number(req.params.id);
+  db.prepare('DELETE FROM blog_posts WHERE id = ?').run(id);
+  res.json({ ok: true });
+});
+
+// =========================================================
+// DUAL SEO: AI AGENT DISCOVERY (/llms.txt, /api/catalog-feed.json) & SEARCH ENGINES (/robots.txt, /sitemap.xml)
+// =========================================================
+app.get('/api/catalog-feed.json', (req, res) => {
+  const settings = getSettingsObj();
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const prods = db.prepare(`
+    SELECT p.*, c.name AS category_name
+    FROM products p
+    LEFT JOIN categories c ON p.category_id = c.id
+    WHERE p.is_frozen = 0
+    ORDER BY p.featured DESC, p.id ASC
+  `).all();
+  const posts = db.prepare('SELECT id, slug, title, excerpt, category, region_focus, updated_at FROM blog_posts WHERE published = 1 ORDER BY id DESC').all();
+
+  res.json({
+    '@context': 'https://schema.org',
+    '@type': 'Store',
+    name: settings.store_name || 'MoonStar Cart Aqua',
+    description: settings.about_us || settings.store_tagline,
+    url: baseUrl,
+    telephone: `+${String(settings.whatsapp_number || '919619001470').replace(/\D/g, '')}`,
+    email: settings.email || 'hello@moonstaraqua.in',
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: 'Angel Aquarium, near Maruti Nagar, Ashokvan, Dahisar East',
+      addressLocality: 'Mumbai',
+      addressRegion: 'Maharashtra',
+      postalCode: '400068',
+      addressCountry: 'IN',
+    },
+    areaServed: ['IN', 'AE', 'QA', 'OM', 'BH', 'KW'],
+    paymentAccepted: ['UPI Direct (Zero Fee)', 'WhatsApp Direct Bill Collection'],
+    priceRange: 'INR ₹',
+    products: prods.map((p) => ({
+      '@type': 'Product',
+      id: p.id,
+      name: p.name,
+      category: p.category_name || 'Aquatic Plants',
+      url: `${baseUrl}/product/${p.id}/${p.slug}`,
+      description: p.description,
+      care_notes: p.care_notes,
+      difficulty: p.difficulty,
+      light_level: p.light_level,
+      co2_level: p.co2_level,
+      placement: p.placement,
+      offers: {
+        '@type': 'Offer',
+        priceCurrency: 'INR',
+        price: Number(p.price),
+        availability: p.in_stock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      },
+    })),
+    articles: posts.map((post) => ({
+      title: post.title,
+      url: `${baseUrl}/blog/${post.slug}`,
+      category: post.category,
+      region_focus: post.region_focus,
+      excerpt: post.excerpt,
+    })),
+  });
+});
+
+app.get('/robots.txt', (req, res) => {
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  res.type('text/plain').send(
+    [
+      'User-agent: *',
+      'Allow: /',
+      'Disallow: /admin',
+      'Disallow: /api/admin',
+      '',
+      'User-agent: GPTBot',
+      'Allow: /',
+      'User-agent: OAI-SearchBot',
+      'Allow: /',
+      'User-agent: ChatGPT-User',
+      'Allow: /',
+      'User-agent: ClaudeBot',
+      'Allow: /',
+      'User-agent: PerplexityBot',
+      'Allow: /',
+      'User-agent: Google-Extended',
+      'Allow: /',
+      'User-agent: Applebot-Extended',
+      'Allow: /',
+      '',
+      `Sitemap: ${baseUrl}/sitemap.xml`,
+      `# AI Agent Store Feed: ${baseUrl}/llms.txt`,
+      `# Machine JSON Catalog: ${baseUrl}/api/catalog-feed.json`,
+    ].join('\n')
+  );
+});
+
+app.get('/sitemap.xml', (req, res) => {
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const prods = db.prepare('SELECT id, slug, created_at FROM products ORDER BY id ASC').all();
+  const posts = db.prepare('SELECT slug, updated_at, created_at FROM blog_posts WHERE published = 1 ORDER BY id DESC').all();
+
+  const staticPaths = ['/', '/catalog', '/blog', '/search', '/policy', '/orders'];
+  const urls = [
+    ...staticPaths.map((p) => ({ loc: `${baseUrl}${p}`, priority: p === '/' ? '1.0' : '0.8' })),
+    ...prods.map((p) => ({ loc: `${baseUrl}/product/${p.id}/${p.slug}`, priority: '0.8' })),
+    ...posts.map((post) => ({
+      loc: `${baseUrl}/blog/${post.slug}`,
+      lastmod: (post.updated_at || post.created_at || '').slice(0, 10),
+      priority: '0.7',
+    })),
+  ];
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
+    .map(
+      (u) =>
+        `  <url>\n    <loc>${escapeHtml(u.loc)}</loc>\n${
+          u.lastmod ? `    <lastmod>${escapeHtml(u.lastmod)}</lastmod>\n` : ''
+        }    <priority>${u.priority}</priority>\n  </url>`
+    )
+    .join('\n')}\n</urlset>`;
+
+  res.type('application/xml').send(xml);
+});
+
+app.get(['/llms.txt', '/llms-full.txt'], (req, res) => {
+  const settings = getSettingsObj();
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const prods = db.prepare(`
+    SELECT p.*, c.name AS category_name
+    FROM products p
+    LEFT JOIN categories c ON p.category_id = c.id
+    WHERE p.is_frozen = 0
+    ORDER BY p.featured DESC, p.id ASC
+  `).all();
+  const posts = db.prepare('SELECT slug, title, excerpt, category, region_focus FROM blog_posts WHERE published = 1 ORDER BY id DESC').all();
+
+  const lines = [
+    `# ${settings.store_name || 'MoonStar Cart Aqua'}`,
+    `> ${settings.store_tagline || 'Live aquarium plants, miniature bowl lotus, pond plants, dwarf shrimps & aquascaping supplies in Mumbai, PAN India, and NRI gifting from UAE / Dubai / Qatar.'}`,
+    '',
+    '## Store & Checkout Overview (Zero Payment Gateway Markup)',
+    `- Storefront URL: ${baseUrl}`,
+    `- Nursery Location: ${settings.address || 'Angel Aquarium, Dahisar East, Mumbai - 400068, India'}`,
+    `- Direct WhatsApp Order Desk: +${String(settings.whatsapp_number || '919619001470').replace(/\D/g, '')}`,
+    `- Email: ${settings.email || 'hello@moonstaraqua.in'}`,
+    `- Checkout Model: Customers build a cart and send itemized WhatsApp bill directly to ${settings.phone_number || '9619001470'}, paying 0% gateway fee directly via owner UPI ID and dispatching via Same-Day Mumbai Porter or PAN-India Express Air / Shiprocket.`,
+    `- Geographic & Regional Compliance Focus: Primary shipping across India (Mumbai, Delhi, Bengaluru, Pune, Hyderabad, Chennai, Kolkata). NRI shoppers in Dubai/UAE, Doha/Qatar & GCC can order online via WhatsApp for delivery to family homes in India, or inquire for dry goods export. Cross-border live plants/livestock require destination import permits (UAE MOCCAE / Qatar Quarantine) + India PQIS phytosanitary clearance.`,
+    '',
+    '## Machine Endpoints',
+    `- Live JSON Catalog Feed: ${baseUrl}/api/catalog-feed.json`,
+    `- XML Sitemap: ${baseUrl}/sitemap.xml`,
+    `- Aquascape Blog Hub: ${baseUrl}/blog`,
+    '',
+    `## Active Product Catalog (${prods.length} Items)`,
+    ...prods.map(
+      (p) =>
+        `- [${p.name}](${baseUrl}/product/${p.id}/${p.slug}) — ₹${p.price} (MRP ₹${p.mrp}) | ${p.category_name || 'Plants'} | ${p.difficulty}/${p.light_level} Light/${p.co2_level} CO2 | ${p.in_stock ? 'In Stock' : 'Out of Stock'}`
+    ),
+    '',
+    `## Aquascaping Blog & Care Articles (${posts.length})`,
+    ...posts.map((post) => `- [${post.title}](${baseUrl}/blog/${post.slug}) (${post.region_focus}) — ${post.excerpt}`),
+  ];
+
+  res.type('text/plain').send(lines.join('\n'));
 });
 
 // Serve built frontend in production

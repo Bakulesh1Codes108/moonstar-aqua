@@ -117,15 +117,38 @@ async function pollTelegramCommands() {
       if (!msg?.text || !msg?.chat?.id) continue;
 
       const chatId = String(msg.chat.id);
-      const text = msg.text.trim().toLowerCase();
+      const rawText = msg.text.trim();
+      const text = rawText.toLowerCase();
 
-      if (text.startsWith('/start') || text.startsWith('/activate')) {
-        setSetting('telegram_chat_id', chatId);
+      if (text.startsWith('/start auth_') || text.startsWith('auth_')) {
+        const authToken = rawText.replace(/^\/start\s+/i, '').replace(/^auth_/i, '').trim();
+        const tgUsername = msg.from?.username ? `@${msg.from.username}` : '';
+        const tgName = [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' ') || tgUsername || `Telegram-${chatId}`;
+        db.prepare(`
+          UPDATE telegram_auth_sessions
+          SET status = 'VERIFIED', telegram_id = ?, telegram_username = ?, name = COALESCE(NULLIF(name, ''), ?)
+          WHERE token = ? AND expires_at > ?
+        `).run(chatId, tgUsername, tgName, authToken, Date.now());
         await sendAlerts(
-          'Telegram Bot linked to MoonStar Cart Aqua!',
-          `✅ <b>MoonStar Cart Aqua Activated!</b>\nYour Chat ID (<code>${chatId}</code>) is connected.\n\nSend:\n• <code>/downonly</code> — ONLY UP/DOWN alerts\n• <code>/testdown</code> — Send false-alarm DOWN test\n• <code>/status</code> — Live site health\n• <code>/pause</code> / <code>/resume</code> — Toggle orders`,
+          'MoonStar Cart Aqua Telegram login verified!',
+          `✅ <b>Verified for MoonStar Cart Aqua!</b>\nHi <b>${tgName}</b>, return to the store page and click <b>Check Verification / Continue</b>.`,
           chatId
         );
+      } else if (text.startsWith('/start') || text.startsWith('/activate')) {
+        if (!cfg.telegram_chat_id || String(cfg.telegram_chat_id) === chatId) {
+          setSetting('telegram_chat_id', chatId);
+          await sendAlerts(
+            'Telegram Bot linked to MoonStar Cart Aqua!',
+            `✅ <b>MoonStar Cart Aqua Activated!</b>\nYour Chat ID (<code>${chatId}</code>) is connected.\n\nSend:\n• <code>/downonly</code> — ONLY UP/DOWN alerts\n• <code>/testdown</code> — Send false-alarm DOWN test\n• <code>/status</code> — Live site health\n• <code>/pause</code> / <code>/resume</code> — Toggle orders`,
+            chatId
+          );
+        } else {
+          await sendAlerts(
+            'Welcome to MoonStar Cart Aqua!',
+            '🪷 <b>MoonStar Cart Aqua Bot</b>\nUse the <b>Verify with Telegram</b> button on the website to verify your customer account.',
+            chatId
+          );
+        }
       } else if (cfg.telegram_chat_id && chatId !== String(cfg.telegram_chat_id)) {
         continue;
       } else if (text.startsWith('/testdown')) {

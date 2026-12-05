@@ -189,6 +189,26 @@ export default function Navbar() {
               Price List
             </Link>
 
+            {settings.external_blog_url ? (
+              <a
+                href={settings.external_blog_url}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm font-semibold text-[#344E43] hover:text-[#0D5C46]"
+              >
+                Blog
+              </a>
+            ) : (
+              <Link
+                to="/blog"
+                className={`text-sm font-semibold transition-colors ${
+                  location.pathname.startsWith('/blog') ? 'text-[#0D5C46]' : 'text-[#344E43] hover:text-[#0D5C46]'
+                }`}
+              >
+                Blog
+              </Link>
+            )}
+
             <Link
               to="/orders"
               className={`text-sm font-semibold transition-colors ${
@@ -410,6 +430,15 @@ export default function Navbar() {
               >
                 <span>📋</span>
                 Full Catalog &amp; PDF Price List
+              </Link>
+
+              <Link
+                to="/blog"
+                onClick={() => setDrawerOpen(false)}
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#11221B] hover:bg-[#EFF7F3]"
+              >
+                <span>📝</span>
+                Aquascape Blog &amp; Care Guides
               </Link>
 
               <Link

@@ -81,8 +81,17 @@ export default function PolicyPage() {
             <p>
               <strong>Payment Methods (WhatsApp Bill &amp; Owner UPI Collection):</strong> Because live aquatic species rarely survive
               returned Cash-on-Delivery parcels, orders are prepaid. After checkout, your itemized bill, name, phone number &amp; delivery
-              address are sent directly to our WhatsApp desk (<strong>{settings.phone_number || '9619001470'}</strong>), where we share our personal UPI ID in chat.
+              address are sent directly to our WhatsApp desk (<strong>{settings.phone_number || '9619001470'}</strong>), where we share our personal UPI ID in chat with <strong>0% gateway fees</strong>.
             </p>
+            <div className="rounded-2xl border border-[#BAE6FD] bg-[#F0F9FF] p-4 text-xs leading-relaxed text-[#0C4A6E] space-y-1.5">
+              <p className="font-extrabold">India Domestic &amp; Dubai / UAE / Qatar Regional Compliance:</p>
+              <p>
+                • <strong>India Domestic (Shiprocket / Air / Porter):</strong> Dry supplies, fertilizers &amp; inert caves ship via Shiprocket partners; delicate live plants ship Mon–Thu &amp; Sat via Express Air or Mumbai Same-Day Porter. Only domesticated non-prohibited aquarium species compliant with India's Wildlife Protection Act are sold.
+              </p>
+              <p>
+                • <strong>Dubai (UAE), Abu Dhabi, Sharjah &amp; Qatar NRIs:</strong> NRIs in GCC can place orders seamlessly on WhatsApp for <strong>family delivery inside India</strong> (via NRE/NRO UPI) or inquire about non-live dry aquascaping goods. Cross-border export of live plants, soil, fishes, or shrimps into UAE (MOCCAE) or Qatar legally requires official destination Import Permits &amp; India PQIS Phytosanitary / Health certificates.
+              </p>
+            </div>
           </>
         )}
 

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { StoreProvider, useStore } from './context/StoreContext';
 import Navbar from './components/Navbar';
@@ -14,6 +14,8 @@ import AdminPage from './pages/AdminPage';
 import CatalogPage from './pages/CatalogPage';
 import LiveBuyerToast from './components/LiveBuyerToast';
 import ChatBoxWidget from './components/ChatBoxWidget';
+
+const BlogPage = lazy(() => import('./pages/BlogPage'));
 
 function ToastBanner() {
   const { toast } = useStore();
@@ -39,17 +41,21 @@ export default function App() {
           <Navbar />
           <ToastBanner />
           <main id="main-content" className="flex-1">
-            <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route path="/catalog" element={<CatalogPage />} />
-              <Route path="/search" element={<SearchPage />} />
-              <Route path="/product/:id/:slug" element={<ProductDetailPage />} />
-              <Route path="/cart" element={<CartPage />} />
-              <Route path="/order-status/:code" element={<OrderStatusPage />} />
-              <Route path="/orders" element={<OrdersPage />} />
-              <Route path="/policy" element={<PolicyPage />} />
-              <Route path="/admin" element={<AdminPage />} />
-            </Routes>
+            <Suspense fallback={<div className="p-10 text-center text-xs text-[#587266]">Loading...</div>}>
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/catalog" element={<CatalogPage />} />
+                <Route path="/blog" element={<BlogPage />} />
+                <Route path="/blog/:slug" element={<BlogPage />} />
+                <Route path="/search" element={<SearchPage />} />
+                <Route path="/product/:id/:slug" element={<ProductDetailPage />} />
+                <Route path="/cart" element={<CartPage />} />
+                <Route path="/order-status/:code" element={<OrderStatusPage />} />
+                <Route path="/orders" element={<OrdersPage />} />
+                <Route path="/policy" element={<PolicyPage />} />
+                <Route path="/admin" element={<AdminPage />} />
+              </Routes>
+            </Suspense>
           </main>
           <Footer />
           <LiveBuyerToast />

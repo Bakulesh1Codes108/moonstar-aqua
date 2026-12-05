@@ -182,6 +182,32 @@ db.exec(`
     status TEXT DEFAULT 'APPROVED',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE TABLE IF NOT EXISTS telegram_auth_sessions (
+    token TEXT PRIMARY KEY,
+    name TEXT DEFAULT '',
+    status TEXT DEFAULT 'PENDING',
+    telegram_id TEXT DEFAULT '',
+    telegram_username TEXT DEFAULT '',
+    expires_at INTEGER NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS blog_posts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT UNIQUE NOT NULL,
+    title TEXT NOT NULL,
+    excerpt TEXT DEFAULT '',
+    content TEXT NOT NULL,
+    category TEXT DEFAULT 'Aquascaping Guides',
+    tags TEXT DEFAULT '',
+    region_focus TEXT DEFAULT 'India & NRIs (Dubai / Qatar)',
+    cover_image TEXT DEFAULT '',
+    author_name TEXT DEFAULT 'MoonStar Cart Aqua Nursery',
+    published INTEGER DEFAULT 1,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
 `);
 
 export { rootDir, uploadsDir };
@@ -262,4 +288,29 @@ if (!custCols.includes('email_verified')) {
 }
 if (!custCols.includes('marketing_email_optin')) {
   db.exec('ALTER TABLE customers ADD COLUMN marketing_email_optin INTEGER DEFAULT 0');
+}
+if (!custCols.includes('auth_platform')) {
+  db.exec("ALTER TABLE customers ADD COLUMN auth_platform TEXT DEFAULT 'WhatsApp Direct'");
+}
+if (!custCols.includes('traffic_type')) {
+  db.exec("ALTER TABLE customers ADD COLUMN traffic_type TEXT DEFAULT 'Human Verified'");
+}
+if (!custCols.includes('user_agent')) {
+  db.exec("ALTER TABLE customers ADD COLUMN user_agent TEXT DEFAULT ''");
+}
+const acctCols = db.prepare('PRAGMA table_info(customer_accounts)').all().map((c) => c.name);
+if (!acctCols.includes('telegram_id')) {
+  db.exec("ALTER TABLE customer_accounts ADD COLUMN telegram_id TEXT DEFAULT ''");
+}
+if (!acctCols.includes('telegram_username')) {
+  db.exec("ALTER TABLE customer_accounts ADD COLUMN telegram_username TEXT DEFAULT ''");
+}
+if (!acctCols.includes('traffic_type')) {
+  db.exec("ALTER TABLE customer_accounts ADD COLUMN traffic_type TEXT DEFAULT 'Human Verified'");
+}
+if (!acctCols.includes('user_agent')) {
+  db.exec("ALTER TABLE customer_accounts ADD COLUMN user_agent TEXT DEFAULT ''");
+}
+if (!acctCols.includes('last_seen_at')) {
+  db.exec("ALTER TABLE customer_accounts ADD COLUMN last_seen_at TEXT DEFAULT ''");
 }

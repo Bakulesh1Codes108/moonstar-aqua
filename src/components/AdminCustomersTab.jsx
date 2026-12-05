@@ -21,6 +21,7 @@ const QUICK_TAGS = ['Kind & Polite', 'VIP Repeat', 'Mumbai Porter', 'Lotus Lover
 
 export default function AdminCustomersTab({ customers, pin, storeName, onRefresh, showToast }) {
   const [query, setQuery] = useState('');
+  const [platformFilter, setPlatformFilter] = useState('all');
   const [newOpen, setNewOpen] = useState(false);
   const [newForm, setNewForm] = useState({
     name: '',
@@ -33,6 +34,8 @@ export default function AdminCustomersTab({ customers, pin, storeName, onRefresh
     tags: '',
     remarks: '',
     review_note: '',
+    auth_platform: 'WhatsApp Direct',
+    traffic_type: 'Human Verified',
   });
   const [drafts, setDrafts] = useState({});
   const [expandedOrdersId, setExpandedOrdersId] = useState(null);
@@ -50,6 +53,8 @@ export default function AdminCustomersTab({ customers, pin, storeName, onRefresh
       tags: cust.tags || '',
       remarks: cust.remarks || '',
       review_note: cust.review_note || '',
+      auth_platform: cust.auth_platform || 'WhatsApp Direct',
+      traffic_type: cust.traffic_type || 'Human Verified',
     };
 
   const setDraftField = (cust, field, value) => {
@@ -137,9 +142,14 @@ export default function AdminCustomersTab({ customers, pin, storeName, onRefresh
   };
 
   const filtered = customers.filter((c) => {
+    if (platformFilter === 'ai') {
+      if (!String(c.traffic_type || '').toLowerCase().includes('ai')) return false;
+    } else if (platformFilter !== 'all') {
+      if (String(c.auth_platform || 'WhatsApp Direct').toLowerCase() !== platformFilter) return false;
+    }
     const q = query.trim().toLowerCase();
     if (!q) return true;
-    return [c.name, c.phone, c.email, c.city, c.pincode, c.tags, c.remarks, c.review_note]
+    return [c.name, c.phone, c.email, c.city, c.pincode, c.tags, c.remarks, c.review_note, c.auth_platform, c.traffic_type]
       .filter(Boolean)
       .some((v) => String(v).toLowerCase().includes(q));
   });
@@ -253,16 +263,43 @@ export default function AdminCustomersTab({ customers, pin, storeName, onRefresh
         </form>
       )}
 
-      {/* Search */}
-      <div className="relative max-w-md">
-        <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#6F877B]" />
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search customer name, mobile, email, tag or remarks..."
-          className="w-full rounded-xl border border-[#D4E2DA] bg-white pl-10 pr-4 py-2 text-xs font-semibold focus:border-[#0D5C46] focus:outline-none"
-        />
+      {/* Search & Auth Platform / AI Signal Filter */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative max-w-md flex-1 min-w-[220px]">
+          <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#6F877B]" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search name, mobile, email, platform, tag or remarks..."
+            className="w-full rounded-xl border border-[#D4E2DA] bg-white pl-10 pr-4 py-2 text-xs font-semibold focus:border-[#0D5C46] focus:outline-none"
+          />
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            { id: 'all', label: 'All' },
+            { id: 'whatsapp direct', label: 'WhatsApp Direct' },
+            { id: 'google', label: 'Google' },
+            { id: 'telegram', label: 'Telegram' },
+            { id: 'phone', label: 'Phone OTP' },
+            { id: 'email', label: 'Email OTP' },
+            { id: 'facebook', label: 'Facebook' },
+            { id: 'ai', label: '🤖 AI / Scripted' },
+          ].map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setPlatformFilter(f.id)}
+              className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                platformFilter === f.id
+                  ? 'bg-[#0B3B2E] text-white'
+                  : 'border border-[#D4E2DA] bg-white text-[#355246] hover:bg-[#EFF7F3]'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {filtered.length === 0 ? (
@@ -310,6 +347,18 @@ export default function AdminCustomersTab({ customers, pin, storeName, onRefresh
                           📧 Marketing Opt-In
                         </span>
                       ) : null}
+                      <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-indigo-900">
+                        Platform: {cust.auth_platform || 'WhatsApp Direct'}
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                          String(cust.traffic_type || '').includes('AI')
+                            ? 'bg-amber-100 text-amber-950'
+                            : 'bg-[#F0FDF4] text-[#166534]'
+                        }`}
+                      >
+                        {String(cust.traffic_type || '').includes('AI') ? '🤖 AI / Automated' : '👤 Human Verified'}
+                      </span>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#436053]">
@@ -409,6 +458,36 @@ export default function AdminCustomersTab({ customers, pin, storeName, onRefresh
                       placeholder="Kind & Polite, Repeat Buyer"
                       className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3 py-2"
                     />
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2 text-xs">
+                  <div>
+                    <label className="mb-1 block font-bold text-[#355246]">Authenticated Platform Tag</label>
+                    <select
+                      value={draft.auth_platform}
+                      onChange={(e) => setDraftField(cust, 'auth_platform', e.target.value)}
+                      className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3 py-2 font-semibold"
+                    >
+                      <option value="WhatsApp Direct">WhatsApp Direct</option>
+                      <option value="google">Google Account</option>
+                      <option value="telegram">Telegram Bot</option>
+                      <option value="phone">Phone OTP</option>
+                      <option value="email">Email OTP</option>
+                      <option value="facebook">Facebook Account</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-bold text-[#355246]">Operator Check (Human vs Direct AI)</label>
+                    <select
+                      value={draft.traffic_type}
+                      onChange={(e) => setDraftField(cust, 'traffic_type', e.target.value)}
+                      className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3 py-2 font-semibold"
+                    >
+                      <option value="Human Verified">Human Verified</option>
+                      <option value="AI Agent / Automated">AI Agent / Automated</option>
+                      <option value="API Client">API Client</option>
+                    </select>
                   </div>
                 </div>
 

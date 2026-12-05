@@ -26,11 +26,13 @@ import {
   Star,
   Sparkles,
   Users,
+  BookOpen,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import ProductMedia from '../components/ProductMedia';
 import AdminCustomersTab from '../components/AdminCustomersTab';
 import AdminReviewsTab from '../components/AdminReviewsTab';
+import AdminBlogTab from '../components/AdminBlogTab';
 import {
   buildFullCatalogWhatsAppText,
   buildWhatsAppLink,
@@ -641,6 +643,7 @@ export default function AdminPage() {
           { id: 'orders', label: `Orders (${orders.length})`, icon: ClipboardList },
           { id: 'customers', label: `Customers (${customers.length})`, icon: Users },
           { id: 'reviews', label: 'Reviews & Accounts', icon: Star },
+          { id: 'blog', label: 'Blog & AI SEO', icon: BookOpen },
           { id: 'otps', label: `OTP Desk (${otps.length})`, icon: ShieldCheck },
           { id: 'settings', label: 'Store & UPI Settings', icon: Settings },
         ].map((t) => {
@@ -1190,6 +1193,17 @@ export default function AdminPage() {
       {/* REVIEWS, TRUST RATINGS & VERIFIED ACCOUNTS TAB */}
       {tab === 'reviews' && (
         <AdminReviewsTab
+          pin={pin}
+          adminSettings={adminSettings}
+          setAdminSettings={setAdminSettings}
+          onSaveSettings={handleSaveSettings}
+          showToast={showToast}
+        />
+      )}
+
+      {/* BLOG & AI SEO TAB */}
+      {tab === 'blog' && (
+        <AdminBlogTab
           pin={pin}
           adminSettings={adminSettings}
           setAdminSettings={setAdminSettings}

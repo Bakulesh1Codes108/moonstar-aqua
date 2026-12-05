@@ -233,9 +233,20 @@ export default function AdminReviewsTab({
                 <div className="flex flex-wrap items-center gap-2">
                   <ShieldCheck className="h-4 w-4 text-[#15803D]" />
                   <span className="font-extrabold text-[#0B3B2E]">{acct.name}</span>
-                  <span className="text-[#436053]">{acct.email}</span>
+                  <span className="text-[#436053]">
+                    {acct.telegram_username || acct.phone || acct.email}
+                  </span>
                   <span className="rounded-full bg-[#E6F2EC] px-2 py-0.5 text-[10px] font-bold uppercase text-[#0D5C46]">
                     {acct.auth_provider}
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      String(acct.traffic_type || '').includes('AI')
+                        ? 'bg-amber-100 text-amber-900'
+                        : 'bg-sky-50 text-sky-900'
+                    }`}
+                  >
+                    {acct.traffic_type || 'Human Verified'}
                   </span>
                 </div>
                 <button

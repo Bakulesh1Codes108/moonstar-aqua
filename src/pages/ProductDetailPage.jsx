@@ -17,6 +17,7 @@ import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/ProductCard';
 import ProductMedia from '../components/ProductMedia';
 import AmazonReviewsSection from '../components/AmazonReviewsSection';
+import SeoHead from '../components/SeoHead';
 import { discountPercent, formatINR } from '../utils/whatsapp';
 
 export default function ProductDetailPage() {
@@ -120,6 +121,26 @@ export default function ProductDetailPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 pb-28 sm:px-6">
+      <SeoHead
+        title={`${product.name} — ${settings.store_name || 'MoonStar Cart Aqua'}`}
+        description={product.description || product.care_notes || `Buy ${product.name} online in India with zero-fee WhatsApp billing & UPI.`}
+        canonicalPath={`/product/${product.id}/${product.slug}`}
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'Product',
+          name: product.name,
+          description: product.description,
+          sku: String(product.id),
+          category: product.category_name || 'Aquatic Plants',
+          offers: {
+            '@type': 'Offer',
+            priceCurrency: 'INR',
+            price: Number(product.effective_price ?? product.price),
+            availability: product.in_stock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+            areaServed: ['IN', 'AE', 'QA'],
+          },
+        }}
+      />
       <button
         onClick={() => navigate(-1)}
         className="mb-4 inline-flex items-center gap-2 rounded-xl border border-[#DCE7E1] bg-white px-3.5 py-2 text-xs font-bold text-[#11221B] hover:bg-[#EFF5F1]"

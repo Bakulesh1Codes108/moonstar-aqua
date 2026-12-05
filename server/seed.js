@@ -74,6 +74,9 @@ export function ensureSeedData() {
     trust_reviews_baseline: '142',
     google_client_id: '',
     facebook_app_id: '',
+    telegram_bot_username: '',
+    external_blog_url: '',
+    seo_regions: 'India (Mumbai, Delhi, Bengaluru, Hyderabad, Pune, Chennai, Kolkata), UAE (Dubai, Abu Dhabi, Sharjah), Qatar (Doha), GCC NRIs',
   };
 
   const insertSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
@@ -546,6 +549,66 @@ export function ensureSeedData() {
     `);
     for (const r of starterReviews) {
       insertRev.run(r.product_id, r.author_name, r.author_email, r.auth_provider, r.rating, r.title, r.comment, r.helpful_count);
+    }
+  }
+
+  // Seed initial SEO blog articles targeting India + UAE / Qatar NRI audience
+  const blogCount = db.prepare('SELECT COUNT(*) as cnt FROM blog_posts').get().cnt;
+  if (blogCount === 0) {
+    const starterPosts = [
+      {
+        slug: 'low-tech-aquarium-plants-indian-summers-no-co2',
+        title: 'Top 8 Hardy Low-Tech Aquarium Plants for Indian Homes (Zero CO₂ Required)',
+        excerpt:
+          'Beginner-friendly aquatic plants from our Dahisar East Mumbai nursery that thrive in warm Indian tap water (24–30°C) without pressurized CO₂.',
+        content:
+          'Keeping a lush green planted aquarium in Mumbai, Delhi, Bengaluru, or Chennai does not require expensive CO₂ cylinders.\n\n' +
+          '1. Anubias Nana & Anubias Barteri: Tie onto driftwood or basalt rock — slow-growing, algae-resistant, and nearly indestructible.\n' +
+          '2. Cryptocoryne Wendtii: Bronze-green rosette plant that flourishes in low-to-medium LED lighting.\n' +
+          '3. Amazon Sword (Echinodorus Bleheri): Dramatic background centerpiece when paired with clean root tabs.\n' +
+          '4. Red Root Floaters & Frogbit: Absorb excess nitrates quickly while giving dwarf shrimps natural canopy shade.\n\n' +
+          'Need help picking a combo for your tank dimensions? Tap Order via WhatsApp on 9619001470 for personal guidance and same-day Mumbai Porter or PAN-India air dispatch!',
+        category: 'Plant Care Guides',
+        tags: 'low-tech, india aquascaping, anubias, no-co2, beginners',
+        region_focus: 'PAN India (Mumbai, Delhi, Bengaluru, Pune)',
+      },
+      {
+        slug: 'nri-guide-ordering-from-dubai-qatar-india-aquarium-compliance',
+        title: 'Dubai, Abu Dhabi & Qatar NRIs: Ordering Aquascape Gifts for India & Export Compliance Guide',
+        excerpt:
+          'How Indian expats across UAE & Qatar order planted setups for family homes in India via WhatsApp/UPI, plus honest UAE MOCCAE & Qatar import rules for live flora & dry goods.',
+        content:
+          'We regularly hear from aquascapers living in Dubai, Sharjah, Abu Dhabi, and Doha (Qatar)!\n\n' +
+          '• Gifting for Homes in India (100% Seamless): Message us on WhatsApp (+91 9619001470) from your UAE/Qatar phone, choose live plants, lotus tubers, or shrimp habitats for your family address in Mumbai or across India, and settle zero-fee via NRI UPI or direct invoice.\n' +
+          '• Cross-Border Dry Aquascaping Supplies: Ceramic shelters, tools, dry fertilizers (within airline/courier limits), and inert decor can be quoted for international courier on request.\n' +
+          '• Honest Regional Law Note for Live Plants & Fauna to UAE / Qatar: Importing live plants, soil, fishes, or shrimps directly into the UAE (MOCCAE) or Qatar (Agricultural Quarantine) legally requires official destination import permits and India PQIS Phytosanitary / Health certificates—regular courier parcels without permits are confiscated at customs.\n\n' +
+          'Chat with us on WhatsApp (+91 9619001470) for honest shipping advice before ordering!',
+        category: 'Regional & NRI Guide',
+        tags: 'dubai, uae, qatar, nri, phytosanitary, shipping guide',
+        region_focus: 'UAE (Dubai), Qatar (Doha) & India NRIs',
+      },
+      {
+        slug: 'miniature-bowl-lotus-growing-guide-balcony-india',
+        title: 'How to Grow Blooming Miniature Bowl Lotus on an Indian Balcony',
+        excerpt:
+          'Step-by-step sunlight, clayey soil prep, and fertilizer schedule to make pre-sprouted bowl lotus tubers bloom inside balcony ceramic bowls.',
+        content:
+          'Bowl lotus tubers love warm sunshine and calm standing water, making Mumbai and Indian balconies ideal.\n\n' +
+          '1. Pick a Wide Non-Draining Tub or Ceramic Bowl (at least 14–18 inches wide and 8–10 inches deep).\n' +
+          '2. Use Clean Garden Loam / Clayey Silt at the bottom (3–4 inches) — never fluffy cocopeat potting mix that floats and rots.\n' +
+          '3. Gently tuck the tuber along the edge leaving the growing green tip facing upward in shallow water (2 inches above soil first).\n' +
+          '4. Place in 5–6 hours of direct morning sunlight; add mosquito-safe tiny guppies once water settles!',
+        category: 'Lotus & Pond Care',
+        tags: 'bowl lotus, balcony pond, lotus tuber, dahisar nursery',
+        region_focus: 'All India & Tropical Balconies',
+      },
+    ];
+    const insertBlog = db.prepare(`
+      INSERT INTO blog_posts (slug, title, excerpt, content, category, tags, region_focus, published)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+    `);
+    for (const p of starterPosts) {
+      insertBlog.run(p.slug, p.title, p.excerpt, p.content, p.category, p.tags, p.region_focus);
     }
   }
 }

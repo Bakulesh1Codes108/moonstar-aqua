@@ -17,11 +17,13 @@ import {
   ChevronDown,
   Star,
   Heart,
+  BookOpen,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/ProductCard';
 import MiniBlogAccordion from '../components/MiniBlogAccordion';
 import AmazonReviewsSection, { AmazonCompactRatingPill } from '../components/AmazonReviewsSection';
+import SeoHead from '../components/SeoHead';
 import { buildWhatsAppLink, formatINR } from '../utils/whatsapp';
 
 const HOMEPAGE_FAQS = [
@@ -144,6 +146,28 @@ export default function HomePage() {
 
   return (
     <div className="pb-24">
+      <SeoHead
+        title={`${storeName} — Live Aquatic Plants, Bowl Lotus & Aquascaping (India & NRIs)`}
+        description={
+          settings.about_us ||
+          'Live aquarium plants, miniature bowl lotus tubers, dwarf shrimps & plant nutrients from MoonStar Cart Aqua (Dahisar East, Mumbai). Zero-fee WhatsApp billing & UPI.'
+        }
+        canonicalPath="/"
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'Store',
+          name: storeName,
+          description: settings.about_us || settings.store_tagline,
+          telephone: `+${String(settings.whatsapp_number || '919619001470').replace(/\D/g, '')}`,
+          areaServed: ['IN', 'AE', 'QA', 'OM', 'BH', 'KW'],
+          address: {
+            '@type': 'PostalAddress',
+            streetAddress: settings.address || 'Dahisar East',
+            addressLocality: 'Mumbai',
+            addressCountry: 'IN',
+          },
+        }}
+      />
       {/* Full-Bleed Real Aquascaped Aquarium Video Hero */}
       <section className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 sm:pt-7">
         <div className="relative overflow-hidden rounded-3xl bg-[#041D15] text-white shadow-2xl min-h-[430px] sm:min-h-[480px] flex items-center">
@@ -206,6 +230,26 @@ export default function HomePage() {
                   <Search className="h-4 w-4" />
                   Search
                 </Link>
+
+                {settings.external_blog_url ? (
+                  <a
+                    href={settings.external_blog_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 rounded-xl border border-[#FBBF24]/50 bg-[#FBBF24]/15 px-4 py-3 text-sm font-bold text-[#FDE68A] backdrop-blur-md hover:bg-[#FBBF24]/25"
+                  >
+                    <BookOpen className="h-4 w-4" />
+                    Aquascape Blog
+                  </a>
+                ) : (
+                  <Link
+                    to="/blog"
+                    className="inline-flex items-center gap-2 rounded-xl border border-[#FBBF24]/50 bg-[#FBBF24]/15 px-4 py-3 text-sm font-bold text-[#FDE68A] backdrop-blur-md hover:bg-[#FBBF24]/25"
+                  >
+                    <BookOpen className="h-4 w-4" />
+                    Aquascape Blog
+                  </Link>
+                )}
               </div>
 
               <div className="grid grid-cols-3 gap-3 pt-3 border-t border-white/15 text-xs text-[#D1EBDF]">
