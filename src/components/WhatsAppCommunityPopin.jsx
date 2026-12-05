@@ -2,60 +2,129 @@ import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { MessageCircle, Sparkles, X, Bell } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-
-const DISMISS_KEY = 'moonstar_wa_community_dismissed_until';
+import {
+  COMMUNITY_COOLDOWN_MS,
+  getCommunityDismissRemainingMs,
+  getVisitorId,
+  hasJoinedCommunity,
+  trackCommunityEvent,
+} from '../utils/community';
 
 export default function WhatsAppCommunityPopin() {
   const { settings } = useStore();
   const location = useLocation();
   const [visible, setVisible] = useState(false);
+  const [joined, setJoined] = useState(() => hasJoinedCommunity());
+  const [cooldownTick, setCooldownTick] = useState(0);
 
   const communityUrl = String(
     settings.whatsapp_community_url || 'https://chat.whatsapp.com/GlpPCduoRi2G6O0Gr8ghzl'
   ).trim();
   const storeName = settings.store_name || 'MoonStar Cart Aqua';
 
-  // Keep pop-in off Admin, Cart & Order Confirmation pages
   const suppressedRoute =
     location.pathname.startsWith('/admin') ||
     location.pathname.startsWith('/cart') ||
     location.pathname.startsWith('/order-status');
 
   useEffect(() => {
-    if (!communityUrl || suppressedRoute) {
+    if (joined) return;
+    const visitorId = getVisitorId();
+    const token = localStorage.getItem('moonstar_reviewer_token_v1') || '';
+    fetch(`/api/community/status?visitor_id=${encodeURIComponent(visitorId)}`, {
+      headers: token ? { 'x-account-token': token } : {},
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.joined) {
+          localStorage.setItem('moonstar_wa_community_joined_v1', '1');
+          setJoined(true);
+          setVisible(false);
+        }
+      })
+      .catch(() => {});
+  }, [joined, location.pathname]);
+
+  useEffect(() => {
+    if (!communityUrl || suppressedRoute || joined) {
       setVisible(false);
       return;
     }
-    const dismissedUntil = Number(localStorage.getItem(DISMISS_KEY) || 0);
-    if (Date.now() < dismissedUntil) return;
+
+    const remainingMs = getCommunityDismissRemainingMs();
+    if (remainingMs > 0) {
+      setVisible(false);
+      const timer = setTimeout(
+        () => setCooldownTick((t) => t + 1),
+        Math.min(remainingMs + 100, COMMUNITY_COOLDOWN_MS + 1000)
+      );
+      return () => clearTimeout(timer);
+    }
+
+    const tryOpen = () => {
+      if (hasJoinedCommunity()) return;
+      if (getCommunityDismissRemainingMs() > 0) return;
+      setVisible(true);
+    };
 
     const handleScroll = () => {
+      const sentinel = document.getElementById('community-scroll-sentinel');
+      if (sentinel) {
+        const rect = sentinel.getBoundingClientRect();
+        if (rect.top <= window.innerHeight + 60) {
+          tryOpen();
+          return;
+        }
+      }
       const docHeight = document.documentElement.scrollHeight - window.innerHeight;
       const scrolledPct = docHeight > 0 ? window.scrollY / docHeight : 0;
-      if (window.scrollY > 650 || scrolledPct >= 0.32) {
-        setVisible(true);
+      const isProductPage = location.pathname.startsWith('/product/');
+      if (isProductPage ? scrolledPct >= 0.45 && window.scrollY > 420 : scrolledPct >= 0.5 && window.scrollY > 700) {
+        tryOpen();
       }
     };
 
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [communityUrl, suppressedRoute]);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) tryOpen();
+      },
+      { threshold: 0.05 }
+    );
 
-  const handleDismiss = (days = 7) => {
-    localStorage.setItem(DISMISS_KEY, String(Date.now() + days * 24 * 60 * 60 * 1000));
+    const sentinel = document.getElementById('community-scroll-sentinel');
+    if (sentinel) observer.observe(sentinel);
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    const settleTimer = setTimeout(handleScroll, 500);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', handleScroll);
+      clearTimeout(settleTimer);
+    };
+  }, [communityUrl, suppressedRoute, joined, location.pathname, cooldownTick]);
+
+  const handleDismiss = () => {
     setVisible(false);
+    setCooldownTick((t) => t + 1);
+    trackCommunityEvent('DISMISSED', location.pathname);
   };
 
-  if (!visible || !communityUrl || suppressedRoute) return null;
+  const handleJoin = () => {
+    setJoined(true);
+    setVisible(false);
+    trackCommunityEvent('JOINED', location.pathname);
+  };
+
+  if (!visible || !communityUrl || suppressedRoute || joined) return null;
 
   return (
     <aside
-      aria-label="Join WhatsApp Community for Notifications and Discounts"
-      className="fixed bottom-20 left-4 z-40 w-[330px] max-w-[calc(100vw-2rem)] animate-[fadeIn_0.25s_ease-out] rounded-3xl border border-[#86EFAC] bg-white/95 p-4 shadow-2xl backdrop-blur-md sm:bottom-6 sm:left-6"
+      aria-label="Join WhatsApp Community for Rare Plants, Discounts and Giveaways"
+      className="fixed bottom-20 left-4 z-40 w-[335px] max-w-[calc(100vw-2rem)] animate-[fadeIn_0.25s_ease-out] rounded-3xl border border-[#86EFAC] bg-white/95 p-4 shadow-2xl backdrop-blur-md sm:bottom-6 sm:left-6"
     >
       <button
         type="button"
-        onClick={() => handleDismiss(7)}
+        onClick={handleDismiss}
         aria-label="Close WhatsApp community pop-in"
         className="absolute right-3 top-3 rounded-full p-1 text-[#5A7569] hover:bg-[#EFF7F3] hover:text-[#0B3B2E]"
       >
@@ -68,13 +137,13 @@ export default function WhatsAppCommunityPopin() {
         </span>
         <div className="space-y-1">
           <p className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#15803D]">
-            <Sparkles className="h-3 w-3" /> Alerts &amp; Community Drops
+            <Sparkles className="h-3 w-3" /> Rare Drops • Discounts • Giveaways
           </p>
           <h3 className="font-display text-sm font-bold text-[#0B3B2E]">
             Join {storeName} WhatsApp Community
           </h3>
           <p className="text-[11px] leading-relaxed text-[#436053]">
-            Get weekly fresh harvest alerts, rare lotus tuber drops &amp; community-only subscriber discounts!
+            Join for rare aquatic plants, exclusive discounted stock &amp; regular community giveaways!
           </p>
         </div>
       </div>
@@ -84,7 +153,7 @@ export default function WhatsAppCommunityPopin() {
           href={communityUrl}
           target="_blank"
           rel="noreferrer"
-          onClick={() => handleDismiss(30)}
+          onClick={handleJoin}
           className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] px-3.5 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-[#15803D]"
         >
           <MessageCircle className="h-3.5 w-3.5" />
@@ -92,7 +161,7 @@ export default function WhatsAppCommunityPopin() {
         </a>
         <button
           type="button"
-          onClick={() => handleDismiss(7)}
+          onClick={handleDismiss}
           className="rounded-xl border border-[#DCE7E1] px-3 py-2 text-[11px] font-bold text-[#5A7569] hover:bg-[#F6F9F7]"
         >
           Later

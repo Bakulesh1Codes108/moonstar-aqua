@@ -144,6 +144,8 @@ export default function AdminCustomersTab({ customers, pin, storeName, onRefresh
   const filtered = customers.filter((c) => {
     if (platformFilter === 'ai') {
       if (!String(c.traffic_type || '').toLowerCase().includes('ai')) return false;
+    } else if (platformFilter === 'community') {
+      if (!c.whatsapp_community_joined) return false;
     } else if (platformFilter !== 'all') {
       if (String(c.auth_platform || 'WhatsApp Direct').toLowerCase() !== platformFilter) return false;
     }
@@ -284,6 +286,7 @@ export default function AdminCustomersTab({ customers, pin, storeName, onRefresh
             { id: 'phone', label: 'Phone OTP' },
             { id: 'email', label: 'Email OTP' },
             { id: 'facebook', label: 'Facebook' },
+            { id: 'community', label: '✓ WA Community' },
             { id: 'ai', label: '🤖 AI / Scripted' },
           ].map((f) => (
             <button
@@ -359,6 +362,15 @@ export default function AdminCustomersTab({ customers, pin, storeName, onRefresh
                       >
                         {String(cust.traffic_type || '').includes('AI') ? '🤖 AI / Automated' : '👤 Human Verified'}
                       </span>
+                      {cust.whatsapp_community_joined ? (
+                        <span className="rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[10px] font-extrabold text-[#15803D]">
+                          ✓ WA Community Joined
+                        </span>
+                      ) : cust.whatsapp_community_status === 'DISMISSED' ? (
+                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-600">
+                          WA Pop-In Later
+                        </span>
+                      ) : null}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#436053]">

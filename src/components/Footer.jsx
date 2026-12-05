@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Phone, Mail, MapPin, MessageCircle, ShieldCheck } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import MoonstarLogo from './MoonstarLogo';
+import { trackCommunityEvent } from '../utils/community';
 import { buildWhatsAppLink } from '../utils/whatsapp';
 
 export default function Footer() {
@@ -93,6 +94,7 @@ export default function Footer() {
                 href={settings.whatsapp_community_url || 'https://chat.whatsapp.com/GlpPCduoRi2G6O0Gr8ghzl'}
                 target="_blank"
                 rel="noreferrer"
+                onClick={() => trackCommunityEvent('JOINED', window.location.pathname)}
                 className="font-semibold text-[#4ADE80] hover:text-white"
               >
                 Join WhatsApp Community

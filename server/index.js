@@ -1479,6 +1479,7 @@ function publicAccountShape(account) {
     auth_provider: account.auth_provider,
     telegram_username: account.telegram_username || '',
     traffic_type: account.traffic_type || 'Human Verified',
+    whatsapp_community_joined: Boolean(account.whatsapp_community_joined),
   };
 }
 
@@ -1852,6 +1853,81 @@ app.delete('/api/admin/accounts/:id', checkAdminAuth, (req, res) => {
   }
   db.prepare('DELETE FROM customer_accounts WHERE id = ?').run(id);
   res.json({ ok: true });
+});
+
+app.get('/api/community/status', (req, res) => {
+  const visitorId = String(req.query.visitor_id || '').trim();
+  const acct = parseAccountToken(req.headers['x-account-token']);
+  let joined = Boolean(acct?.whatsapp_community_joined);
+  if (!joined && visitorId) {
+    const row = db
+      .prepare("SELECT id FROM community_events WHERE visitor_id = ? AND event_type = 'JOINED' LIMIT 1")
+      .get(visitorId);
+    joined = Boolean(row);
+  }
+  res.json({ joined });
+});
+
+app.post('/api/community/track', apiGeneralLimiter, (req, res) => {
+  const b = req.body || {};
+  const eventType = String(b.event_type || '').toUpperCase();
+  if (!['JOINED', 'DISMISSED'].includes(eventType)) {
+    return res.status(400).json({ error: 'Invalid community event_type' });
+  }
+  const visitorId = String(b.visitor_id || '').slice(0, 80).trim();
+  const pagePath = String(b.page_path || '').slice(0, 200).trim();
+  const acct = parseAccountToken(req.headers['x-account-token']);
+  const phoneDigits = String(b.phone || acct?.phone || '').replace(/\D/g, '').slice(-10);
+  const email = String(b.email || acct?.email || '').trim().toLowerCase();
+  const name = String(b.name || acct?.name || '').trim();
+  const nowIso = new Date().toISOString();
+
+  db.prepare(`
+    INSERT INTO community_events (visitor_id, event_type, page_path, customer_name, customer_phone, customer_email, account_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(visitorId, eventType, pagePath, name, phoneDigits, email, acct?.id || null);
+
+  if (acct) {
+    if (eventType === 'JOINED') {
+      db.prepare('UPDATE customer_accounts SET whatsapp_community_joined = 1, whatsapp_community_joined_at = ? WHERE id = ?')
+        .run(nowIso, acct.id);
+    }
+  }
+
+  // Update matching Customer CRM row (by phone or email) so Owner sees Community Join status directly
+  let crmRow = phoneDigits ? db.prepare('SELECT * FROM customers WHERE phone = ?').get(phoneDigits) : null;
+  if (!crmRow && email && !email.endsWith('.local')) {
+    crmRow = db.prepare('SELECT * FROM customers WHERE LOWER(email) = ?').get(email);
+  }
+  if (!crmRow && acct) {
+    crmRow = db.prepare('SELECT * FROM customers WHERE LOWER(email) = ? OR phone = ?').get(String(acct.email || '').toLowerCase(), String(acct.phone || ''));
+  }
+  if (crmRow) {
+    const existingTags = String(crmRow.tags || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (eventType === 'JOINED' && !existingTags.includes('WA Community')) {
+      existingTags.push('WA Community');
+    }
+    db.prepare(`
+      UPDATE customers
+      SET whatsapp_community_joined = CASE WHEN ? = 'JOINED' THEN 1 ELSE whatsapp_community_joined END,
+          whatsapp_community_status = CASE WHEN whatsapp_community_joined = 1 THEN 'JOINED' ELSE ? END,
+          whatsapp_community_joined_at = CASE WHEN ? = 'JOINED' THEN ? ELSE whatsapp_community_joined_at END,
+          tags = ?,
+          updated_at = ?
+      WHERE id = ?
+    `).run(eventType, eventType, eventType, nowIso, existingTags.join(', '), nowIso, crmRow.id);
+  } else if (eventType === 'JOINED' && (phoneDigits || (email && !email.endsWith('.local')))) {
+    const crmKey = phoneDigits || email;
+    db.prepare(`
+      INSERT INTO customers (phone, name, email, tags, whatsapp_community_joined, whatsapp_community_status, whatsapp_community_joined_at, last_order_at, updated_at)
+      VALUES (?, ?, ?, 'WA Community', 1, 'JOINED', ?, ?, ?)
+    `).run(crmKey, name || 'Community Member', email.endsWith('.local') ? '' : email, nowIso, nowIso, nowIso);
+  }
+
+  res.json({ ok: true, event_type: eventType });
 });
 
 app.post('/api/otp/send', async (req, res) => {

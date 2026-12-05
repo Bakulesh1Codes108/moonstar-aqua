@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import MoonstarLogo from './MoonstarLogo';
+import { trackCommunityEvent } from '../utils/community';
 import { buildWhatsAppLink, formatINR } from '../utils/whatsapp';
 
 export default function Navbar() {
@@ -119,6 +120,7 @@ export default function Navbar() {
                 href={waCommunityUrl}
                 target="_blank"
                 rel="noreferrer"
+                onClick={() => trackCommunityEvent('JOINED', location.pathname)}
                 className="ml-1.5 inline-flex items-center rounded-full bg-[#16A34A] px-2 py-0.5 text-[10px] font-extrabold text-white hover:bg-[#15803D]"
               >
                 Join WhatsApp Notifications →
@@ -266,6 +268,7 @@ export default function Navbar() {
               href={waCommunityUrl}
               target="_blank"
               rel="noreferrer"
+              onClick={() => trackCommunityEvent('JOINED', location.pathname)}
               title="Join WhatsApp Community for Stock Alerts & Discounts"
               className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#86EFAC] bg-[#ECFDF5] px-2.5 py-2 text-[11px] font-extrabold text-[#15803D] hover:bg-[#DCFCE7] transition"
             >

@@ -208,6 +208,18 @@ db.exec(`
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE TABLE IF NOT EXISTS community_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    visitor_id TEXT DEFAULT '',
+    event_type TEXT NOT NULL,
+    page_path TEXT DEFAULT '',
+    customer_name TEXT DEFAULT '',
+    customer_phone TEXT DEFAULT '',
+    customer_email TEXT DEFAULT '',
+    account_id INTEGER,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
 `);
 
 export { rootDir, uploadsDir };
@@ -313,4 +325,19 @@ if (!acctCols.includes('user_agent')) {
 }
 if (!acctCols.includes('last_seen_at')) {
   db.exec("ALTER TABLE customer_accounts ADD COLUMN last_seen_at TEXT DEFAULT ''");
+}
+if (!acctCols.includes('whatsapp_community_joined')) {
+  db.exec('ALTER TABLE customer_accounts ADD COLUMN whatsapp_community_joined INTEGER DEFAULT 0');
+}
+if (!acctCols.includes('whatsapp_community_joined_at')) {
+  db.exec("ALTER TABLE customer_accounts ADD COLUMN whatsapp_community_joined_at TEXT DEFAULT ''");
+}
+if (!custCols.includes('whatsapp_community_joined')) {
+  db.exec('ALTER TABLE customers ADD COLUMN whatsapp_community_joined INTEGER DEFAULT 0');
+}
+if (!custCols.includes('whatsapp_community_status')) {
+  db.exec("ALTER TABLE customers ADD COLUMN whatsapp_community_status TEXT DEFAULT ''");
+}
+if (!custCols.includes('whatsapp_community_joined_at')) {
+  db.exec("ALTER TABLE customers ADD COLUMN whatsapp_community_joined_at TEXT DEFAULT ''");
 }

@@ -248,6 +248,11 @@ export default function AdminReviewsTab({
                   >
                     {acct.traffic_type || 'Human Verified'}
                   </span>
+                  {acct.whatsapp_community_joined ? (
+                    <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-bold text-[#15803D]">
+                      ✓ WA Community
+                    </span>
+                  ) : null}
                 </div>
                 <button
                   type="button"

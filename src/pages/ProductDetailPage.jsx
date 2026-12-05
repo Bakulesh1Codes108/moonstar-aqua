@@ -557,6 +557,7 @@ export default function ProductDetailPage() {
           </div>
         </section>
       )}
+      <div id="community-scroll-sentinel" className="h-1 w-full" aria-hidden="true" />
     </div>
   );
 }

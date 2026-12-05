@@ -242,16 +242,6 @@ export default function HomePage() {
                   Order via WhatsApp
                 </a>
 
-                <a
-                  href={settings.whatsapp_community_url || 'https://chat.whatsapp.com/GlpPCduoRi2G6O0Gr8ghzl'}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-2 rounded-xl border border-[#86EFAC]/60 bg-[#16A34A]/25 px-4 py-3 text-sm font-bold text-[#DCFCE7] backdrop-blur-md hover:bg-[#16A34A]/40"
-                >
-                  <MessageCircle className="h-4 w-4 text-[#4ADE80]" />
-                  Join Community
-                </a>
-
                 <Link
                   to="/search"
                   className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-black/30 px-4 py-3 text-sm font-semibold text-[#E2F2EA] backdrop-blur-md hover:bg-black/45"
@@ -565,6 +555,7 @@ export default function HomePage() {
                 </div>
               </section>
             ))}
+            <div id="community-scroll-sentinel" className="h-1 w-full" aria-hidden="true" />
           </div>
         )}
 
