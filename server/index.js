@@ -873,6 +873,162 @@ app.post('/api/email-discount/verify', verificationLimiter, (req, res) => {
   });
 });
 
+const dpdpVaultPath = path.join(rootDir, 'data', 'dpdp-compliance-vault.ndjson');
+
+function getVaultKey() {
+  const pin = getSettingsObj().admin_pin || 'lotus123';
+  return crypto.createHash('sha256').update(`moonstar-dpdp-vault-v1:${pin}`).digest();
+}
+
+function encryptVaultPayload(obj) {
+  const key = getVaultKey();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const plaintext = Buffer.from(JSON.stringify(obj), 'utf8');
+  const encrypted = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return {
+    alg: 'aes-256-gcm',
+    iv: iv.toString('base64'),
+    tag: tag.toString('base64'),
+    data: encrypted.toString('base64'),
+    archived_at: new Date().toISOString(),
+  };
+}
+
+function decryptVaultLine(line) {
+  const entry = JSON.parse(line);
+  const key = getVaultKey();
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(entry.iv, 'base64'));
+  decipher.setAuthTag(Buffer.from(entry.tag, 'base64'));
+  const plain = Buffer.concat([
+    decipher.update(Buffer.from(entry.data, 'base64')),
+    decipher.final(),
+  ]).toString('utf8');
+  return { archived_at: entry.archived_at, digest: entry.digest || '', payload: JSON.parse(plain) };
+}
+
+function readVaultCount() {
+  if (!fs.existsSync(dpdpVaultPath)) return 0;
+  return fs.readFileSync(dpdpVaultPath, 'utf8').split('\n').filter((l) => l.trim()).length;
+}
+
+async function archiveAndEraseCustomerPii({ phone = '', email = '', requestId = null, reason = 'DPDPA 2023 User Erasure' }) {
+  const cleanPhone = String(phone || '').replace(/\D/g, '').slice(-10);
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const nowIso = new Date().toISOString();
+
+  const custRows = [];
+  if (cleanPhone) {
+    custRows.push(...db.prepare('SELECT * FROM customers WHERE phone = ?').all(cleanPhone));
+  }
+  if (cleanEmail) {
+    for (const r of db.prepare('SELECT * FROM customers WHERE LOWER(email) = ?').all(cleanEmail)) {
+      if (!custRows.some((x) => x.id === r.id)) custRows.push(r);
+    }
+  }
+
+  const acctRows = [];
+  if (cleanPhone) {
+    acctRows.push(...db.prepare('SELECT * FROM customer_accounts WHERE phone = ?').all(cleanPhone));
+  }
+  if (cleanEmail) {
+    for (const r of db.prepare('SELECT * FROM customer_accounts WHERE LOWER(email) = ?').all(cleanEmail)) {
+      if (!acctRows.some((x) => x.id === r.id)) acctRows.push(r);
+    }
+  }
+
+  const orderRows = [];
+  if (cleanPhone) {
+    orderRows.push(
+      ...db
+        .prepare("SELECT id, order_number, short_code, customer_name, customer_phone, customer_email, address_line, city, state, pincode, grand_total, payment_status, created_at FROM orders WHERE customer_phone LIKE ?")
+        .all(`%${cleanPhone}%`)
+    );
+  }
+  if (cleanEmail) {
+    for (const r of db
+      .prepare('SELECT id, order_number, short_code, customer_name, customer_phone, customer_email, address_line, city, state, pincode, grand_total, payment_status, created_at FROM orders WHERE LOWER(customer_email) = ?')
+      .all(cleanEmail)) {
+      if (!orderRows.some((x) => x.id === r.id)) orderRows.push(r);
+    }
+  }
+
+  const snapshot = {
+    retention_basis: 'India GST / Accounting / Courier Claim & DPDP 2023 Compliance Audit Ledger',
+    erased_at: nowIso,
+    reason,
+    request_id: requestId,
+    subject_digest: crypto
+      .createHash('sha256')
+      .update(`${cleanPhone}|${cleanEmail}`)
+      .digest('hex'),
+    customer_profiles: custRows,
+    verified_accounts: acctRows.map((a) => ({ id: a.id, name: a.name, email: a.email, phone: a.phone, auth_provider: a.auth_provider })),
+    tax_invoice_orders: orderRows,
+  };
+
+  const encryptedEnvelope = {
+    ...encryptVaultPayload(snapshot),
+    digest: snapshot.subject_digest,
+    order_count: orderRows.length,
+  };
+  fs.mkdirSync(path.dirname(dpdpVaultPath), { recursive: true });
+  fs.appendFileSync(dpdpVaultPath, `${JSON.stringify(encryptedEnvelope)}\n`, 'utf8');
+
+  // Optional zero-cost remote archive webhook (e.g. Google Apps Script -> private Google Drive)
+  const settings = getSettingsObj();
+  if (settings.dpdp_webhook_url) {
+    fetch(settings.dpdp_webhook_url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(encryptedEnvelope),
+    }).catch(() => {});
+  }
+
+  // Live operational erasure across all active tables
+  for (const c of custRows) {
+    db.prepare('DELETE FROM customers WHERE id = ?').run(c.id);
+  }
+  for (const a of acctRows) {
+    db.prepare("UPDATE site_reviews SET author_name = 'Former Customer (Erased)', author_email = '', account_id = NULL WHERE account_id = ?").run(a.id);
+    db.prepare('DELETE FROM customer_accounts WHERE id = ?').run(a.id);
+  }
+  if (cleanEmail) {
+    db.prepare('DELETE FROM email_codes WHERE LOWER(email) = ?').run(cleanEmail);
+    db.prepare("UPDATE site_reviews SET author_name = 'Former Customer (Erased)', author_email = '', account_id = NULL WHERE LOWER(author_email) = ?").run(cleanEmail);
+  }
+  if (cleanPhone) {
+    db.prepare('DELETE FROM otp_codes WHERE phone = ?').run(cleanPhone);
+    db.prepare('DELETE FROM community_events WHERE customer_phone = ?').run(cleanPhone);
+  }
+  for (const o of orderRows) {
+    db.prepare(`
+      UPDATE orders
+      SET customer_name = 'Erased Customer (DPDP)',
+          customer_phone = ?,
+          customer_email = '',
+          address_line = '[Erased per DPDPA 2023]',
+          city = '[Erased]',
+          state = '',
+          pincode = '',
+          instructions = ''
+      WHERE id = ?
+    `).run(`ERASED-${cleanPhone.slice(-4) || '0000'}`, o.id);
+  }
+  if (requestId) {
+    db.prepare("UPDATE dpdp_requests SET status = 'ERASED_AND_ARCHIVED' WHERE id = ?").run(Number(requestId));
+  }
+
+  return {
+    erased_profiles: custRows.length,
+    erased_accounts: acctRows.length,
+    anonymized_orders: orderRows.length,
+    vault_count: readVaultCount(),
+    subject_digest: snapshot.subject_digest,
+  };
+}
+
 app.post('/api/dpdp/request', verificationLimiter, (req, res) => {
   const phone = String(req.body?.phone || '').replace(/\D/g, '').slice(-10);
   const email = String(req.body?.email || '').trim().toLowerCase();
@@ -893,7 +1049,7 @@ app.post('/api/dpdp/request', verificationLimiter, (req, res) => {
   const settings = getSettingsObj();
   if (requestType !== 'ACCESS') {
     sendTelegramMessage(
-      `🛡️ <b>DPDP 2023 ${escapeHtml(requestType)} Request</b>\n<b>Phone:</b> ${escapeHtml(phone || '-')}\n<b>Email:</b> ${escapeHtml(email || '-')}\n<b>Details:</b> ${escapeHtml(details || 'None')}`,
+      `🛡️ <b>DPDP 2023 ${escapeHtml(requestType)} Request</b>\n<b>Phone:</b> ${escapeHtml(phone || '-')}\n<b>Email:</b> ${escapeHtml(email || '-')}\n<b>Details:</b> ${escapeHtml(details || 'None')}\n\nProcess in local Admin → Customers / Settings.`,
       settings
     ).catch(() => {});
   }
@@ -915,8 +1071,64 @@ app.post('/api/dpdp/request', verificationLimiter, (req, res) => {
         ? matchedCustomer
           ? 'Your stored personal data summary was retrieved below.'
           : 'No stored customer profile found matching that mobile/email.'
-        : 'Your DPDPA 2023 erasure/correction request has been logged for priority processing by our Data Officer.',
+        : 'Your DPDPA 2023 erasure request has been logged. Once confirmed, personal details are wiped from active systems and tax/legal records are moved to an encrypted cold compliance ledger.',
   });
+});
+
+app.get('/api/admin/dpdp/requests', checkAdminAuth, (_req, res) => {
+  const rows = db.prepare('SELECT * FROM dpdp_requests ORDER BY id DESC LIMIT 100').all();
+  res.json({ requests: rows, vault_count: readVaultCount() });
+});
+
+app.post('/api/admin/dpdp/process-erasure', checkAdminAuth, async (req, res) => {
+  const { requestId = null, phone = '', email = '', reason = 'DPDPA 2023 User Erasure' } = req.body || {};
+  let targetPhone = phone;
+  let targetEmail = email;
+  if (requestId && !targetPhone && !targetEmail) {
+    const reqRow = db.prepare('SELECT * FROM dpdp_requests WHERE id = ?').get(Number(requestId));
+    if (reqRow) {
+      targetPhone = reqRow.phone;
+      targetEmail = reqRow.email;
+    }
+  }
+  if (!String(targetPhone || '').trim() && !String(targetEmail || '').trim()) {
+    return res.status(400).json({ error: 'Phone or email is required to run DPDP erasure.' });
+  }
+  const summary = await archiveAndEraseCustomerPii({
+    phone: targetPhone,
+    email: targetEmail,
+    requestId,
+    reason,
+  });
+  res.json({ ok: true, ...summary });
+});
+
+app.get('/api/admin/dpdp/vault-export', checkAdminAuth, (_req, res) => {
+  const lines = fs.existsSync(dpdpVaultPath)
+    ? fs.readFileSync(dpdpVaultPath, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l))
+    : [];
+  res.setHeader('Content-Disposition', 'attachment; filename="moonstar-dpdp-encrypted-vault.json"');
+  res.json({
+    exported_at: new Date().toISOString(),
+    encryption: 'AES-256-GCM (derived from Owner Admin PIN)',
+    entries: lines,
+  });
+});
+
+app.post('/api/admin/dpdp/vault-decrypt', checkAdminAuth, (_req, res) => {
+  if (!fs.existsSync(dpdpVaultPath)) {
+    return res.json({ entries: [] });
+  }
+  const lines = fs.readFileSync(dpdpVaultPath, 'utf8').split('\n').filter((l) => l.trim());
+  const decrypted = [];
+  for (const line of lines) {
+    try {
+      decrypted.push(decryptVaultLine(line));
+    } catch {
+      decrypted.push({ error: 'Key changed (decrypt with PIN that created this entry)', raw_preview: line.slice(0, 60) });
+    }
+  }
+  res.json({ entries: decrypted });
 });
 
 // --- ADMIN ROUTES ---

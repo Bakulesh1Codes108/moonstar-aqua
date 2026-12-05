@@ -123,6 +123,9 @@ export default function AdminPage() {
   const [promoForm, setPromoForm] = useState(EMPTY_PROMO);
   const [adminSettings, setAdminSettings] = useState({});
   const [simDownResult, setSimDownResult] = useState(null);
+  const [dpdpRequests, setDpdpRequests] = useState([]);
+  const [dpdpVaultCount, setDpdpVaultCount] = useState(0);
+  const [decryptedVault, setDecryptedVault] = useState(null);
 
   const verifyPin = async (candidate) => {
     const res = await fetch('/api/admin/login', {
@@ -159,18 +162,70 @@ export default function AdminPage() {
 
   const loadAdminData = async (activePin) => {
     const headers = { 'x-admin-pin': activePin };
-    const [ordRes, custRes, setRes, otpRes, promoRes] = await Promise.all([
+    const [ordRes, custRes, setRes, otpRes, promoRes, dpdpRes] = await Promise.all([
       fetch('/api/admin/orders', { headers }),
       fetch('/api/admin/customers', { headers }),
       fetch('/api/admin/settings', { headers }),
       fetch('/api/admin/otps', { headers }),
       fetch('/api/admin/promotions', { headers }),
+      fetch('/api/admin/dpdp/requests', { headers }),
     ]);
     if (ordRes.ok) setOrders(await ordRes.json());
     if (custRes.ok) setCustomers(await custRes.json());
     if (setRes.ok) setAdminSettings(await setRes.json());
     if (otpRes.ok) setOtps(await otpRes.json());
     if (promoRes.ok) setPromotions(await promoRes.json());
+    if (dpdpRes.ok) {
+      const dd = await dpdpRes.json();
+      setDpdpRequests(dd.requests || []);
+      setDpdpVaultCount(Number(dd.vault_count || 0));
+    }
+  };
+
+  const handleProcessDpdpErasure = async (reqRow) => {
+    if (
+      !window.confirm(
+        `Erase live PII for ${reqRow.phone || reqRow.email} across CRM/Reviews/Orders AND save an encrypted legal/tax compliance snapshot to vault?`
+      )
+    ) {
+      return;
+    }
+    const res = await fetch('/api/admin/dpdp/process-erasure', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-admin-pin': pin },
+      body: JSON.stringify({ requestId: reqRow.id, phone: reqRow.phone, email: reqRow.email }),
+    });
+    const d = await res.json();
+    if (res.ok) {
+      await loadAdminData(pin);
+      showToast(`Erased live PII & saved encrypted compliance archive (#${d.vault_count})`);
+    } else {
+      showToast(d.error || 'Could not process DPDP erasure', 'error');
+    }
+  };
+
+  const handleExportDpdpVault = async () => {
+    const res = await fetch('/api/admin/dpdp/vault-export', { headers: { 'x-admin-pin': pin } });
+    if (!res.ok) return showToast('Export failed', 'error');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'moonstar-dpdp-encrypted-vault.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Downloaded encrypted AES-256-GCM vault for safe Google Drive / USB storage!');
+  };
+
+  const handleDecryptDpdpVault = async () => {
+    const res = await fetch('/api/admin/dpdp/vault-decrypt', {
+      method: 'POST',
+      headers: { 'x-admin-pin': pin },
+    });
+    if (res.ok) {
+      const d = await res.json();
+      setDecryptedVault(d.entries || []);
+    }
   };
 
   useEffect(() => {
@@ -2047,6 +2102,82 @@ export default function AdminPage() {
                 }
                 className="w-full rounded-xl border border-[#D4E2DA] bg-white px-3.5 py-2 text-xs leading-relaxed"
               />
+            </div>
+
+            <div className="rounded-xl border border-[#CBE0D5] bg-white p-3.5 space-y-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="font-extrabold text-[#0B3B2E]">
+                    DPDP 2023 Encrypted Compliance Vault (AES-256-GCM • ₹0 Cold Backup)
+                  </p>
+                  <p className="text-[11px] text-[#587266]">
+                    When erasing customer data, personal PII is wiped from live CRM/orders while GST/legal records are encrypted into{' '}
+                    <code>data/dpdp-compliance-vault.ndjson</code> ({dpdpVaultCount} entries). Download anytime to Google Drive / USB.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={handleExportDpdpVault}
+                    className="rounded-xl border border-[#0D5C46] bg-[#EFF7F3] px-3 py-1.5 font-extrabold text-[#0D5C46] hover:bg-[#DCFCE7]"
+                  >
+                    Download Encrypted Vault (.json)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDecryptDpdpVault}
+                    className="rounded-xl border border-[#DCE7E1] bg-[#FAFDFB] px-3 py-1.5 font-bold text-[#355246]"
+                  >
+                    Inspect Vault ({dpdpVaultCount})
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-bold text-[#355246]">
+                  Optional Free Off-Mac Archive Webhook (e.g. Google Apps Script → Private Google Drive)
+                </label>
+                <input
+                  type="url"
+                  value={adminSettings.dpdp_webhook_url || ''}
+                  onChange={(e) =>
+                    setAdminSettings({ ...adminSettings, dpdp_webhook_url: e.target.value })
+                  }
+                  placeholder="https://script.google.com/macros/s/.../exec"
+                  className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3 py-2 text-xs"
+                />
+              </div>
+
+              {dpdpRequests.length > 0 && (
+                <div className="space-y-1.5 border-t border-[#EFF4F1] pt-2">
+                  <p className="font-extrabold text-[#0B3B2E]">Recent DPDP Data Requests ({dpdpRequests.length})</p>
+                  {dpdpRequests.slice(0, 6).map((r) => (
+                    <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#FAFDFB] px-2.5 py-1.5">
+                      <span>
+                        <strong>{r.request_type}</strong> • {r.phone || r.email} •{' '}
+                        <span className="font-bold text-[#0D5C46]">{r.status}</span>
+                      </span>
+                      {r.request_type === 'ERASURE' && r.status !== 'ERASED_AND_ARCHIVED' && (
+                        <button
+                          type="button"
+                          onClick={() => handleProcessDpdpErasure(r)}
+                          className="rounded-lg bg-[#B91C1C] px-2.5 py-1 text-[10px] font-extrabold text-white"
+                        >
+                          Erase Live PII + Archive Vault
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {Array.isArray(decryptedVault) && (
+                <pre className="max-h-48 overflow-auto rounded-lg bg-[#0B2B22] p-3 text-[10px] text-[#ECFDF5]">
+                  {decryptedVault.length === 0
+                    ? 'Vault is currently empty (no erasures archived yet).'
+                    : JSON.stringify(decryptedVault, null, 2)}
+                </pre>
+              )}
             </div>
           </div>
 

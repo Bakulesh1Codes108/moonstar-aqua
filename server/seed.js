@@ -75,9 +75,10 @@ export function ensureSeedData() {
     google_client_id: '',
     facebook_app_id: '',
     telegram_bot_username: '',
-    external_blog_url: '',
+    external_blog_url: 'https://bakulesh1codes108.github.io/Blogina/',
     seo_regions: 'India (Mumbai, Delhi, Bengaluru, Hyderabad, Pune, Chennai, Kolkata), UAE (Dubai, Abu Dhabi, Sharjah), Qatar (Doha), GCC NRIs',
     whatsapp_community_url: 'https://chat.whatsapp.com/GlpPCduoRi2G6O0Gr8ghzl',
+    dpdp_webhook_url: '',
   };
 
   const insertSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
@@ -94,6 +95,7 @@ export function ensureSeedData() {
   db.prepare("UPDATE settings SET value = 'MoonStar Cart Aqua' WHERE key = 'upi_name' AND value IN ('The Lotus Aquascapers Aquarium', 'Moonstar Aqua')").run();
   db.prepare("UPDATE settings SET value = 'MoonStar Cart Aqua specializes in healthy, nursery-grown aquatic plants, blooming bowl lotus, shrimp habitats, botanicals, and plant nutrition. Every live plant is moisture-locked and insulated for safe PAN India delivery.' WHERE key = 'about_us' AND (value LIKE '%Lotus Aquascapers%' OR value LIKE 'Moonstar Aqua specializes%')").run();
   db.prepare("UPDATE settings SET value = ? WHERE key = 'checkout_live_terms_text' AND value LIKE '%within 12 hours%'").run(defaultSettings.checkout_live_terms_text);
+  db.prepare("UPDATE settings SET value = 'https://bakulesh1codes108.github.io/Blogina/' WHERE key = 'external_blog_url' AND (value IS NULL OR value = '')").run();
 
   // Backfill customer CRM profiles from existing orders on initial upgrade
   const existingCustCount = db.prepare('SELECT COUNT(*) as cnt FROM customers').get().cnt;
@@ -611,5 +613,103 @@ export function ensureSeedData() {
     for (const p of starterPosts) {
       insertBlog.run(p.slug, p.title, p.excerpt, p.content, p.category, p.tags, p.region_focus);
     }
+  }
+
+  // Upgrade starter Amazon Sword (₹100) with real nursery photos + Public Domain aquarium media + botanical micro-blog
+  const swordCat = db.prepare("SELECT id FROM categories WHERE name = 'Amazon Sword' LIMIT 1").get();
+  const starterSwordBlog =
+    'Scientific Name & Complex: Genus Echinodorus (Family Alismataceae) — hobby Amazon Sword group encompassing Echinodorus grisebachii (syn. E. bleheri) and broad heartleaf flowering forms Echinodorus cordifolius / Echinodorus grandiflorus.\n\n' +
+    'Origin & Habitat: Native to tropical South & Central America (Amazon Basin, Brazil, Paraguay), naturally growing along shallow riverbanks and sunlit marshes.\n\n' +
+    'Emersed Nursery Advantage vs. Submerged Tank Growth: Cultivated above water in our sunlit Dahisar nursery for thick, pest-free roots and strong crowns. When planted underwater in your aquarium, older spade-shaped emersed leaves gradually transition to long, lush underwater lance leaves over 2–3 weeks.\n\n' +
+    'Uses & Care Tips: Classic background centerpiece for 1.5ft–4ft aquariums, community fish shelter, and open balcony tub ponds. Heavy root feeder — press a root tab under the gravel and keep the crown slightly above substrate at 22–28°C (pH 6.5–7.5, Low–Medium light).';
+
+  const starterSwordTankLooks = [
+    {
+      url: '/uploads/echinodorus-tank-pd.jpg',
+      type: 'image',
+      caption: 'Submerged Amazon Sword growth inside a planted community aquarium (Public Domain)',
+    },
+    {
+      url: '/uploads/echinodorus-bleheri-pd.jpg',
+      type: 'image',
+      caption: 'Mature underwater rosette form under LED tank lighting (Public Domain)',
+    },
+    {
+      url: '/uploads/amazon-sword-mother-tub.jpg',
+      type: 'image',
+      caption: 'Healthy emersed nursery mother tub raised in sunlit Mumbai outdoor conditions',
+    },
+    {
+      url: '/uploads/amazon-sword-flower-tub.jpg',
+      type: 'image',
+      caption: 'Echinodorus flowering stalk with 3-petal white blooms that sprout free baby plantlets',
+    },
+  ];
+
+  const existingStarterSword = db
+    .prepare("SELECT id, images FROM products WHERE slug = 'amazon-sword-echinodorus-bleheri-potted' OR id = 6")
+    .get();
+  if (existingStarterSword && JSON.parse(existingStarterSword.images || '[]').length === 0) {
+    db.prepare(`
+      UPDATE products
+      SET name = ?, price = 100, mrp = 180, in_stock = 1, featured = 1, is_best_seller = 0,
+          images = ?, tank_looks = ?, description = ?, care_notes = ?, blog_article = ?,
+          light_level = 'Medium', co2_level = 'Low', difficulty = 'Easy', placement = 'Background'
+      WHERE id = ?
+    `).run(
+      'Amazon Sword Plant (Echinodorus — Starter Nursery Stock)',
+      JSON.stringify([
+        '/uploads/amazon-sword-hand-1.jpg',
+        '/uploads/amazon-sword-hand-2.jpg',
+        '/uploads/echinodorus-bleheri-pd.jpg',
+      ]),
+      JSON.stringify(starterSwordTankLooks),
+      'Hardy nursery-grown Amazon Sword (Echinodorus sp.) starter rosette — ideal lush green centerpiece/background plant for freshwater aquariums & outdoor tubs.',
+      'Origin: Amazon Basin / Americas • Moderate light • Heavy root feeder (add root tab) • Keep crown above gravel',
+      starterSwordBlog,
+      existingStarterSword.id
+    );
+  }
+
+  // Separately list Amazon Sword Giant Mother Plant (Flowering Size) at ₹800
+  const giantSwordSlug = 'amazon-sword-giant-mother-plant-flowering-echinodorus';
+  const existingGiantSword = db.prepare('SELECT id FROM products WHERE slug = ?').get(giantSwordSlug);
+  if (!existingGiantSword) {
+    const giantBlog =
+      'Scientific Name: Echinodorus cordifolius / Echinodorus grandiflorus & grisebachii Giant Mother Colony (Family Alismataceae).\n\n' +
+      'Origin: Tropical Americas & Amazon River wetlands. Famous worldwide as both a dramatic showpiece background plant and an outdoor tub/pond margin centerpiece.\n\n' +
+      'Why Buy a Giant Mother Plant? Already mature at full flowering height with a dense root crown and active flower spikes! Along each upright stalk, miniature 3-petaled white Echinodorus flowers bloom and naturally form baby adventitious plantlets at the nodes — letting aquascapers and breeders harvest 5–15+ baby Amazon Swords from a single mother plant.\n\n' +
+      'Aquarium & Pond Tub Uses: Thrives both emersed in sunlit balcony/terrace ceramic tubs with duckweed & guppies, or trimmed and submerged in large 3ft–6ft planted tanks.';
+
+    db.prepare(`
+      INSERT INTO products (
+        name, slug, category_id, price, mrp, in_stock, stock_qty,
+        images, videos, tank_looks, description, care_notes, blog_article,
+        featured, is_frozen, is_best_seller, offer_badge,
+        light_level, co2_level, difficulty, placement
+      ) VALUES (?, ?, ?, ?, ?, 1, 6, ?, '[]', ?, ?, ?, ?, 1, 0, 0, 'MOTHER COLONY', 'Medium', 'Low', 'Easy', 'Background')
+    `).run(
+      'Amazon Sword Giant Mother Plant — Flowering Size (Echinodorus)',
+      giantSwordSlug,
+      swordCat ? swordCat.id : 8,
+      800,
+      1299,
+      JSON.stringify([
+        '/uploads/amazon-sword-mother-tub.jpg',
+        '/uploads/amazon-sword-flower-tub.jpg',
+        '/uploads/echinodorus-tank-pd.jpg',
+      ]),
+      JSON.stringify([
+        ...starterSwordTankLooks,
+        {
+          url: '/uploads/amazon-sword-hand-1.jpg',
+          type: 'image',
+          caption: 'Size of young starter runners propagated from this mother colony',
+        },
+      ]),
+      'Full-grown flowering Giant Mother Colony Amazon Sword (Echinodorus) ready for large aquariums, balcony tub ponds, and producing multiple baby runner plantlets.',
+      'Mature Flowering Crown • Produces Baby Runners • Ideal for Large Tanks & Sunlit Pond Tubs • Root-Tab Fed',
+      giantBlog
+    );
   }
 }
