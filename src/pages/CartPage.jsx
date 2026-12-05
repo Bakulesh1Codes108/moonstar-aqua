@@ -55,6 +55,7 @@ export default function CartPage() {
         : {
             customer_name: '',
             customer_phone: '',
+            customer_email: '',
             address_line: '',
             city: '',
             state: '',
@@ -64,6 +65,7 @@ export default function CartPage() {
       return {
         customer_name: '',
         customer_phone: '',
+        customer_email: '',
         address_line: '',
         city: '',
         state: '',
@@ -393,10 +395,23 @@ export default function CartPage() {
                   type="text"
                   value={address.pincode}
                   onChange={(e) => handleField('pincode', e.target.value)}
-                  placeholder="682001"
+                  placeholder="400068"
                   className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3.5 py-2.5 text-sm text-[#11221B] focus:border-[#0D5C46] focus:outline-none"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#355246]">
+                Email Address (Optional — saves to your customer profile &amp; order history)
+              </label>
+              <input
+                type="email"
+                value={address.customer_email || ''}
+                onChange={(e) => handleField('customer_email', e.target.value)}
+                placeholder="name@example.com"
+                className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3.5 py-2.5 text-sm text-[#11221B] focus:border-[#0D5C46] focus:outline-none"
+              />
             </div>
           </div>
 

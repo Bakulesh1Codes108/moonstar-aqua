@@ -31,6 +31,7 @@ Full-stack e-commerce storefront & Direct WhatsApp billing platform for **MoonSt
   - 6-digit Indian PIN code delivery estimator & 3-Step Live-Arrival Guarantee
   - Shareable Full Catalog & Printable PDF Price List (`/catalog`)
 - **Owner Admin Dashboard (`/admin`, default PIN `lotus123`)**:
+  - **Customer Profiles CRM (`Customers` tab)**: auto-saves customer mobile, email, address, order count, total spent, and expandable past orders on checkout, with editable owner remarks, customer kind/tags, and review notes
   - Add / Edit / Delete / **Long-Term Freeze** products (with custom freeze reason, care specs, and uploaded photos/videos)
   - Push **Best Sellers** & schedule **Offers / Festivals** by dates, days of week, and IST timings
   - Forever-free **Telegram Bot** alerts & packing reminders

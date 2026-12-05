@@ -25,9 +25,11 @@ import {
   Snowflake,
   Star,
   Sparkles,
+  Users,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import ProductMedia from '../components/ProductMedia';
+import AdminCustomersTab from '../components/AdminCustomersTab';
 import {
   buildFullCatalogWhatsAppText,
   buildWhatsAppLink,
@@ -105,8 +107,9 @@ export default function AdminPage() {
   const [newCatName, setNewCatName] = useState('');
   const [newCatEmoji, setNewCatEmoji] = useState('🌿');
 
-  // Orders, OTPs, Promotions & Settings
+  // Orders, Customers, OTPs, Promotions & Settings
   const [orders, setOrders] = useState([]);
+  const [customers, setCustomers] = useState([]);
   const [otps, setOtps] = useState([]);
   const [promotions, setPromotions] = useState([]);
   const [promoForm, setPromoForm] = useState(EMPTY_PROMO);
@@ -140,13 +143,15 @@ export default function AdminPage() {
 
   const loadAdminData = async (activePin) => {
     const headers = { 'x-admin-pin': activePin };
-    const [ordRes, setRes, otpRes, promoRes] = await Promise.all([
+    const [ordRes, custRes, setRes, otpRes, promoRes] = await Promise.all([
       fetch('/api/admin/orders', { headers }),
+      fetch('/api/admin/customers', { headers }),
       fetch('/api/admin/settings', { headers }),
       fetch('/api/admin/otps', { headers }),
       fetch('/api/admin/promotions', { headers }),
     ]);
     if (ordRes.ok) setOrders(await ordRes.json());
+    if (custRes.ok) setCustomers(await custRes.json());
     if (setRes.ok) setAdminSettings(await setRes.json());
     if (otpRes.ok) setOtps(await otpRes.json());
     if (promoRes.ok) setPromotions(await promoRes.json());
@@ -600,6 +605,7 @@ export default function AdminPage() {
           { id: 'promotions', label: `Offers & Festivals (${promotions.length})`, icon: Sparkles },
           { id: 'categories', label: `Categories (${categories.length})`, icon: FolderTree },
           { id: 'orders', label: `Orders (${orders.length})`, icon: ClipboardList },
+          { id: 'customers', label: `Customers (${customers.length})`, icon: Users },
           { id: 'otps', label: `OTP Desk (${otps.length})`, icon: ShieldCheck },
           { id: 'settings', label: 'Store & UPI Settings', icon: Settings },
         ].map((t) => {
@@ -1133,6 +1139,17 @@ export default function AdminPage() {
             );
           })}
         </div>
+      )}
+
+      {/* CUSTOMERS CRM TAB */}
+      {tab === 'customers' && (
+        <AdminCustomersTab
+          customers={customers}
+          pin={pin}
+          storeName={settings.store_name || 'MoonStar Cart Aqua'}
+          onRefresh={loadAdminData}
+          showToast={showToast}
+        />
       )}
 
       {/* OTP DESK TAB */}

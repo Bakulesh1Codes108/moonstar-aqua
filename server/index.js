@@ -299,6 +299,7 @@ app.post('/api/orders', (req, res) => {
   const {
     customer_name,
     customer_phone,
+    customer_email = '',
     address_line,
     city = '',
     state = '',
@@ -384,17 +385,18 @@ app.post('/api/orders', (req, res) => {
 
   db.prepare(`
     INSERT INTO orders (
-      order_number, short_code, customer_name, customer_phone,
+      order_number, short_code, customer_name, customer_phone, customer_email,
       address_line, city, state, pincode, instructions,
       items, item_total, delivery_charge, grand_total,
       payment_method, payment_status, order_status, wa_verified, split_payments,
       free_gift_included, gift_wrap, gift_wrap_fee, shipping_method
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'UNPAID', 'PLACED', ?, '[]', ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'UNPAID', 'PLACED', ?, '[]', ?, ?, ?, ?)
   `).run(
     orderNumber,
     shortCode,
     customer_name.trim(),
     customer_phone.trim(),
+    String(customer_email || '').trim(),
     address_line.trim(),
     String(city).trim(),
     String(state).trim(),
@@ -412,6 +414,57 @@ app.post('/api/orders', (req, res) => {
     shipping_method
   );
 
+  // Upsert customer CRM profile with contact details, address, order count & total amount
+  const phoneDigits = String(customer_phone || '').replace(/\D/g, '');
+  const custKey = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : customer_phone.trim();
+  if (custKey) {
+    const existingCust = db.prepare('SELECT id FROM customers WHERE phone = ?').get(custKey);
+    const nowIso = new Date().toISOString();
+    if (!existingCust) {
+      db.prepare(`
+        INSERT INTO customers (phone, name, email, address_line, city, state, pincode, total_orders, total_spent, last_order_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+      `).run(
+        custKey,
+        customer_name.trim(),
+        String(customer_email || '').trim(),
+        address_line.trim(),
+        String(city).trim(),
+        String(state).trim(),
+        String(pincode).trim(),
+        grandTotal,
+        nowIso,
+        nowIso
+      );
+    } else {
+      db.prepare(`
+        UPDATE customers
+        SET name = COALESCE(NULLIF(?, ''), name),
+            email = COALESCE(NULLIF(?, ''), email),
+            address_line = COALESCE(NULLIF(?, ''), address_line),
+            city = COALESCE(NULLIF(?, ''), city),
+            state = COALESCE(NULLIF(?, ''), state),
+            pincode = COALESCE(NULLIF(?, ''), pincode),
+            total_orders = total_orders + 1,
+            total_spent = total_spent + ?,
+            last_order_at = ?,
+            updated_at = ?
+        WHERE id = ?
+      `).run(
+        customer_name.trim(),
+        String(customer_email || '').trim(),
+        address_line.trim(),
+        String(city).trim(),
+        String(state).trim(),
+        String(pincode).trim(),
+        grandTotal,
+        nowIso,
+        nowIso,
+        existingCust.id
+      );
+    }
+  }
+
   const created = hydrateOrder(db.prepare('SELECT * FROM orders WHERE short_code = ?').get(shortCode));
 
   if (String(settings.telegram_notify_orders || 'true') === 'true') {
@@ -420,7 +473,9 @@ app.post('/api/orders', (req, res) => {
     const msg = [
       `🪷 <b>New Order #${escapeHtml(created.order_number)}</b>`,
       `<b>Total:</b> ₹${created.grand_total} (${escapeHtml(created.payment_method)})`,
-      `<b>Customer:</b> ${escapeHtml(created.customer_name)} (+91 ${escapeHtml(created.customer_phone)})`,
+      `<b>Customer:</b> ${escapeHtml(created.customer_name)} (+91 ${escapeHtml(created.customer_phone)})${
+        created.customer_email ? ` • ${escapeHtml(created.customer_email)}` : ''
+      }`,
       `<b>Address:</b> ${escapeHtml([created.address_line, created.city, created.state, created.pincode].filter(Boolean).join(', '))}`,
       '',
       `<b>Items:</b>`,
@@ -835,6 +890,124 @@ app.get('/api/admin/otps', checkAdminAuth, (_req, res) => {
     .prepare('SELECT id, phone, code, expires_at, verified, created_at FROM otp_codes ORDER BY id DESC LIMIT 30')
     .all();
   res.json(rows);
+});
+
+// Admin Customer Profiles CRM (remarks, kind/tags, reviews, past orders, contact & total spent)
+function hydrateCustomerProfile(cust) {
+  const digits = String(cust.phone || '').replace(/\D/g, '');
+  const tail = digits.length >= 10 ? digits.slice(-10) : String(cust.phone || '').trim();
+  const matchingOrders = tail
+    ? db
+        .prepare('SELECT * FROM orders WHERE customer_phone LIKE ? ORDER BY id DESC')
+        .all(`%${tail}`)
+        .map(hydrateOrder)
+    : [];
+  const totalOrders = matchingOrders.length || Number(cust.total_orders || 0);
+  const totalSpent =
+    matchingOrders.length > 0
+      ? matchingOrders.reduce((acc, o) => acc + Number(o.grand_total || 0), 0)
+      : Number(cust.total_spent || 0);
+  return {
+    ...cust,
+    total_orders: totalOrders,
+    total_spent: totalSpent,
+    past_orders: matchingOrders,
+  };
+}
+
+app.get('/api/admin/customers', checkAdminAuth, (_req, res) => {
+  const rows = db.prepare('SELECT * FROM customers ORDER BY last_order_at DESC, id DESC').all();
+  res.json(rows.map(hydrateCustomerProfile));
+});
+
+app.post('/api/admin/customers', checkAdminAuth, (req, res) => {
+  const b = req.body || {};
+  const digits = String(b.phone || '').replace(/\D/g, '');
+  const key = digits.length >= 10 ? digits.slice(-10) : String(b.phone || '').trim();
+  if (!key || !b.name?.trim()) {
+    return res.status(400).json({ error: 'Customer name and mobile number are required.' });
+  }
+  const existing = db.prepare('SELECT id FROM customers WHERE phone = ?').get(key);
+  const nowIso = new Date().toISOString();
+  if (existing) {
+    db.prepare(`
+      UPDATE customers
+      SET name = ?, email = ?, address_line = ?, city = ?, state = ?, pincode = ?,
+          tags = ?, remarks = ?, review_note = ?, updated_at = ?
+      WHERE id = ?
+    `).run(
+      b.name.trim(),
+      String(b.email || '').trim(),
+      String(b.address_line || '').trim(),
+      String(b.city || '').trim(),
+      String(b.state || '').trim(),
+      String(b.pincode || '').trim(),
+      String(b.tags || '').trim(),
+      String(b.remarks || '').trim(),
+      String(b.review_note || '').trim(),
+      nowIso,
+      existing.id
+    );
+    const updated = db.prepare('SELECT * FROM customers WHERE id = ?').get(existing.id);
+    return res.json(hydrateCustomerProfile(updated));
+  }
+
+  const info = db
+    .prepare(`
+      INSERT INTO customers (phone, name, email, address_line, city, state, pincode, tags, remarks, review_note, last_order_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    .run(
+      key,
+      b.name.trim(),
+      String(b.email || '').trim(),
+      String(b.address_line || '').trim(),
+      String(b.city || '').trim(),
+      String(b.state || '').trim(),
+      String(b.pincode || '').trim(),
+      String(b.tags || '').trim(),
+      String(b.remarks || '').trim(),
+      String(b.review_note || '').trim(),
+      nowIso,
+      nowIso
+    );
+  const createdCust = db.prepare('SELECT * FROM customers WHERE id = ?').get(Number(info.lastInsertRowid));
+  res.status(201).json(hydrateCustomerProfile(createdCust));
+});
+
+app.put('/api/admin/customers/:id', checkAdminAuth, (req, res) => {
+  const id = Number(req.params.id);
+  const existing = db.prepare('SELECT * FROM customers WHERE id = ?').get(id);
+  if (!existing) return res.status(404).json({ error: 'Customer profile not found' });
+
+  const b = req.body || {};
+  db.prepare(`
+    UPDATE customers
+    SET name = ?, phone = ?, email = ?, address_line = ?, city = ?, state = ?, pincode = ?,
+        tags = ?, remarks = ?, review_note = ?, updated_at = ?
+    WHERE id = ?
+  `).run(
+    b.name !== undefined ? String(b.name).trim() : existing.name,
+    b.phone !== undefined ? String(b.phone).trim() : existing.phone,
+    b.email !== undefined ? String(b.email).trim() : existing.email,
+    b.address_line !== undefined ? String(b.address_line).trim() : existing.address_line,
+    b.city !== undefined ? String(b.city).trim() : existing.city,
+    b.state !== undefined ? String(b.state).trim() : existing.state,
+    b.pincode !== undefined ? String(b.pincode).trim() : existing.pincode,
+    b.tags !== undefined ? String(b.tags).trim() : existing.tags,
+    b.remarks !== undefined ? String(b.remarks).trim() : existing.remarks,
+    b.review_note !== undefined ? String(b.review_note).trim() : existing.review_note,
+    new Date().toISOString(),
+    id
+  );
+  const updated = db.prepare('SELECT * FROM customers WHERE id = ?').get(id);
+  res.json(hydrateCustomerProfile(updated));
+});
+
+app.delete('/api/admin/customers/:id', checkAdminAuth, (req, res) => {
+  const id = Number(req.params.id);
+  db.prepare('DELETE FROM customers WHERE id = ?').run(id);
+  res.json({ ok: true });
 });
 
 app.post('/api/otp/send', async (req, res) => {

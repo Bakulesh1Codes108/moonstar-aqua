@@ -61,6 +61,56 @@ export function ensureSeedData() {
   db.prepare("UPDATE settings SET value = 'moonstaraqua@upi' WHERE key = 'upi_id' AND value = 'lotusaquascapers@upi'").run();
   db.prepare("UPDATE settings SET value = 'MoonStar Cart Aqua' WHERE key = 'upi_name' AND value IN ('The Lotus Aquascapers Aquarium', 'Moonstar Aqua')").run();
   db.prepare("UPDATE settings SET value = 'MoonStar Cart Aqua specializes in healthy, nursery-grown aquatic plants, blooming bowl lotus, shrimp habitats, botanicals, and plant nutrition. Every live plant is moisture-locked and insulated for safe PAN India delivery.' WHERE key = 'about_us' AND value LIKE 'Moonstar Aqua specializes%'").run();
+
+  // Backfill customer CRM profiles from existing orders on initial upgrade
+  const existingCustCount = db.prepare('SELECT COUNT(*) as cnt FROM customers').get().cnt;
+  const crmSeedOrders = existingCustCount === 0 ? db.prepare('SELECT * FROM orders ORDER BY id ASC').all() : [];
+  for (const ord of crmSeedOrders) {
+    const digits = String(ord.customer_phone || '').replace(/\D/g, '');
+    const key = digits.length >= 10 ? digits.slice(-10) : String(ord.customer_phone || '').trim();
+    if (!key) continue;
+    const found = db.prepare('SELECT id FROM customers WHERE phone = ?').get(key);
+    if (!found) {
+      db.prepare(`
+        INSERT INTO customers (phone, name, email, address_line, city, state, pincode, total_orders, total_spent, last_order_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+      `).run(
+        key,
+        ord.customer_name || 'Customer',
+        ord.customer_email || '',
+        ord.address_line || '',
+        ord.city || '',
+        ord.state || '',
+        ord.pincode || '',
+        Number(ord.grand_total || 0),
+        ord.created_at || new Date().toISOString()
+      );
+    } else {
+      db.prepare(`
+        UPDATE customers
+        SET name = COALESCE(NULLIF(?, ''), name),
+            email = COALESCE(NULLIF(?, ''), email),
+            address_line = COALESCE(NULLIF(?, ''), address_line),
+            city = COALESCE(NULLIF(?, ''), city),
+            state = COALESCE(NULLIF(?, ''), state),
+            pincode = COALESCE(NULLIF(?, ''), pincode),
+            total_orders = total_orders + 1,
+            total_spent = total_spent + ?,
+            last_order_at = ?
+        WHERE id = ?
+      `).run(
+        ord.customer_name,
+        ord.customer_email,
+        ord.address_line,
+        ord.city,
+        ord.state,
+        ord.pincode,
+        Number(ord.grand_total || 0),
+        ord.created_at || new Date().toISOString(),
+        found.id
+      );
+    }
+  }
   db.prepare("UPDATE settings SET value = 'false' WHERE key = 'cod_enabled'").run();
   db.prepare("UPDATE settings SET value = 'false' WHERE key = 'otp_required_checkout'").run();
   db.prepare(

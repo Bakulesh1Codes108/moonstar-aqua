@@ -66,6 +66,7 @@ export function buildCustomerOrderWhatsAppText(order, settings, origin = window.
     '*Customer Details:*',
     `*Name:* ${order.customer_name}`,
     `*Phone:* ${order.customer_phone}`,
+    order.customer_email ? `*Email:* ${order.customer_email}` : '',
     `*Address:* ${addressParts}`,
     order.instructions ? `*Instructions:* ${order.instructions}` : '',
     '',

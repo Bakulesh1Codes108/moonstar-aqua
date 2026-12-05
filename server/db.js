@@ -80,6 +80,7 @@ db.exec(`
     short_code TEXT UNIQUE NOT NULL,
     customer_name TEXT NOT NULL,
     customer_phone TEXT NOT NULL,
+    customer_email TEXT DEFAULT '',
     address_line TEXT NOT NULL,
     city TEXT DEFAULT '',
     state TEXT DEFAULT '',
@@ -110,6 +111,25 @@ db.exec(`
     verified INTEGER DEFAULT 0,
     attempts INTEGER DEFAULT 0,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS customers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    phone TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    email TEXT DEFAULT '',
+    address_line TEXT DEFAULT '',
+    city TEXT DEFAULT '',
+    state TEXT DEFAULT '',
+    pincode TEXT DEFAULT '',
+    tags TEXT DEFAULT '',
+    remarks TEXT DEFAULT '',
+    review_note TEXT DEFAULT '',
+    total_orders INTEGER DEFAULT 0,
+    total_spent REAL DEFAULT 0,
+    last_order_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
   );
 `);
 
@@ -166,4 +186,7 @@ if (!ordCols.includes('wa_verified')) {
 }
 if (!ordCols.includes('split_payments')) {
   db.exec("ALTER TABLE orders ADD COLUMN split_payments TEXT DEFAULT '[]'");
+}
+if (!ordCols.includes('customer_email')) {
+  db.exec("ALTER TABLE orders ADD COLUMN customer_email TEXT DEFAULT ''");
 }
