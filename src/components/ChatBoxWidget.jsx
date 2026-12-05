@@ -28,7 +28,7 @@ export default function ChatBoxWidget() {
     return null;
   }
 
-  const storeName = settings.store_name || 'MOONSTAR AQUA';
+  const storeName = settings.store_name || 'MoonStar Cart Aqua';
   const waNum = settings.whatsapp_number || '919619001470';
   const freeAbove = Number(settings.free_delivery_above || 999);
   const delFee = Number(settings.delivery_charge || 190);

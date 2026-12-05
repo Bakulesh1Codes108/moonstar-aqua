@@ -173,7 +173,7 @@ export default function AdminPage() {
     if (!ok) {
       showToast('Incorrect Admin PIN', 'error');
     } else {
-      showToast('Welcome to MOONSTAR AQUA Admin');
+      showToast('Welcome to MoonStar Cart Aqua Admin');
     }
   };
 
@@ -1161,7 +1161,7 @@ export default function AdminPage() {
             ) : (
               otps.map((o) => {
                 const otpWaText = `Hi! Your ${
-                  settings.store_name || 'MOONSTAR AQUA'
+                  settings.store_name || 'MoonStar Cart Aqua'
                 } verification OTP is *${o.code}*. Valid for 5 minutes.`;
                 const sendOtpWa = buildWhatsAppLink(o.phone, otpWaText);
                 const expired = Date.now() > Number(o.expires_at);

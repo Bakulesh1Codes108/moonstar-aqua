@@ -1,8 +1,8 @@
-# MOONSTAR AQUA — Live Aquatic Plants & Aquascaping Storefront
+# MoonStar Cart Aqua — Live Aquatic Plants & Aquascaping Storefront
 
-![MOONSTAR AQUA Landing Page](./docs/landing-preview.png)
+![MoonStar Cart Aqua Landing Page](./docs/landing-preview.png)
 
-Full-stack e-commerce storefront & WhatsApp/Direct-UPI order platform for **MOONSTAR AQUA**, built with React, Vite, Tailwind CSS, Express, and Node's built-in `node:sqlite`.
+Full-stack e-commerce storefront & Direct WhatsApp billing platform for **MoonStar Cart Aqua**, built with React, Vite, Tailwind CSS, Express, and Node's built-in `node:sqlite`.
 
 ## Features
 - **Glassy UI, Blue Liquid Neumorphic Controls & White / Black Dark Theme**:

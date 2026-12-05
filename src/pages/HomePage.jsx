@@ -79,7 +79,7 @@ export default function HomePage() {
     }
   };
 
-  const storeName = settings.store_name || 'MOONSTAR AQUA';
+  const storeName = settings.store_name || 'MoonStar Cart Aqua';
   const waHref = buildWhatsAppLink(
     settings.whatsapp_number || '919619001470',
     `Hi ${storeName}, I want help choosing aquatic plants for my tank/pond!`

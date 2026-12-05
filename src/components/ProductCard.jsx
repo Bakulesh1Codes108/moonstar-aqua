@@ -18,7 +18,7 @@ export default function ProductCard({ product }) {
   const off = discountPercent(displayPrice, compareMrp);
   const askWaHref = buildWhatsAppLink(
     settings.whatsapp_number || '919619001470',
-    `Hi ${settings.store_name || 'MOONSTAR AQUA'}! Is *${product.name}* (${formatINR(displayPrice)}) currently available?`
+    `Hi ${settings.store_name || 'MoonStar Cart Aqua'}! Is *${product.name}* (${formatINR(displayPrice)}) currently available?`
   );
 
   return (

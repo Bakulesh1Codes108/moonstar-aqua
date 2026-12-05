@@ -100,7 +100,7 @@ export default function OtpVerifyModal({ open, initialPhone = '', onClose, onVer
 
   const storeWaLink = buildWhatsAppLink(
     settings.whatsapp_number || '919619001470',
-    `Hi ${settings.store_name || 'MOONSTAR AQUA'}, please send my verification OTP for mobile +91 ${phone}.`
+    `Hi ${settings.store_name || 'MoonStar Cart Aqua'}, please send my verification OTP for mobile +91 ${phone}.`
   );
 
   return (

@@ -25,7 +25,7 @@ export default function CatalogPage() {
   const [onlyInStock, setOnlyInStock] = useState(true);
   const [copied, setCopied] = useState(false);
 
-  const storeName = settings.store_name || 'MOONSTAR AQUA';
+  const storeName = settings.store_name || 'MoonStar Cart Aqua';
 
   const sections = useMemo(() => {
     return categories

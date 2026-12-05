@@ -10,7 +10,7 @@ function slugify(str) {
 
 export function ensureSeedData() {
   const defaultSettings = {
-    store_name: 'MOONSTAR AQUA',
+    store_name: 'MoonStar Cart Aqua',
     store_tagline:
       'Live aquarium plants, bowl lotus, pond lilies & aquascaping essentials — grown fresh & shipped PAN India with Live-Arrival Guarantee!',
     whatsapp_number: '919619001470',
@@ -18,9 +18,9 @@ export function ensureSeedData() {
     email: 'hello@moonstaraqua.in',
     address: 'Angel Aquarium, near Maruti Nagar, Ashokvan, Dahisar East, Mumbai - 400068',
     about_us:
-      'Moonstar Aqua specializes in healthy, nursery-grown aquatic plants, blooming bowl lotus, shrimp habitats, botanicals, and plant nutrition. Every live plant is moisture-locked and insulated for safe PAN India delivery.',
+      'MoonStar Cart Aqua specializes in healthy, nursery-grown aquatic plants, blooming bowl lotus, shrimp habitats, botanicals, and plant nutrition. Every live plant is moisture-locked and insulated for safe PAN India delivery.',
     upi_id: 'moonstaraqua@upi',
-    upi_name: 'Moonstar Aqua',
+    upi_name: 'MoonStar Cart Aqua',
     delivery_charge: '190',
     free_delivery_above: '999',
     cod_enabled: 'false',
@@ -54,12 +54,13 @@ export function ensureSeedData() {
     insertSetting.run(k, v);
   }
 
-  // Upgrade earlier demo defaults to MOONSTAR AQUA, 919619001470, and Prepaid-Only (no COD)
-  db.prepare("UPDATE settings SET value = 'MOONSTAR AQUA' WHERE key = 'store_name' AND value = 'THE LOTUS AQUASCAPERS AQUARIUM'").run();
+  // Upgrade earlier demo defaults to MoonStar Cart Aqua, 919619001470, and WhatsApp-Direct billing
+  db.prepare("UPDATE settings SET value = 'MoonStar Cart Aqua' WHERE key = 'store_name' AND value IN ('THE LOTUS AQUASCAPERS AQUARIUM', 'MOONSTAR AQUA')").run();
   db.prepare("UPDATE settings SET value = '919619001470' WHERE key = 'whatsapp_number' AND value = '918921536048'").run();
   db.prepare("UPDATE settings SET value = '9619001470' WHERE key = 'phone_number' AND value = '8921536048'").run();
   db.prepare("UPDATE settings SET value = 'moonstaraqua@upi' WHERE key = 'upi_id' AND value = 'lotusaquascapers@upi'").run();
-  db.prepare("UPDATE settings SET value = 'Moonstar Aqua' WHERE key = 'upi_name' AND value = 'The Lotus Aquascapers Aquarium'").run();
+  db.prepare("UPDATE settings SET value = 'MoonStar Cart Aqua' WHERE key = 'upi_name' AND value IN ('The Lotus Aquascapers Aquarium', 'Moonstar Aqua')").run();
+  db.prepare("UPDATE settings SET value = 'MoonStar Cart Aqua specializes in healthy, nursery-grown aquatic plants, blooming bowl lotus, shrimp habitats, botanicals, and plant nutrition. Every live plant is moisture-locked and insulated for safe PAN India delivery.' WHERE key = 'about_us' AND value LIKE 'Moonstar Aqua specializes%'").run();
   db.prepare("UPDATE settings SET value = 'false' WHERE key = 'cod_enabled'").run();
   db.prepare("UPDATE settings SET value = 'false' WHERE key = 'otp_required_checkout'").run();
   db.prepare(

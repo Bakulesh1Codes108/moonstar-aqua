@@ -98,7 +98,7 @@ export default function CartPage() {
   }, 0);
   const helpWaHref = buildWhatsAppLink(
     settings.whatsapp_number || '919619001470',
-    `Hi ${settings.store_name || 'MOONSTAR AQUA'}! I need help with my cart (${formatINR(finalGrandTotal)}) before placing my order.`
+    `Hi ${settings.store_name || 'MoonStar Cart Aqua'}! I need help with my cart (${formatINR(finalGrandTotal)}) before placing my order.`
   );
   const crossSells = products
     .filter((p) => p.in_stock && !p.is_frozen && !cart.some((c) => c.productId === p.id))

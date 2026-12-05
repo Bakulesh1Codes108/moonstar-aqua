@@ -61,7 +61,7 @@ export default function Navbar() {
       .slice(0, 6);
   }, [products, quickQuery]);
 
-  const storeName = settings.store_name || 'MOONSTAR AQUA';
+  const storeName = settings.store_name || 'MoonStar Cart Aqua';
   const waHref = buildWhatsAppLink(
     settings.whatsapp_number || '919619001470',
     `Hi ${storeName}, I would like to inquire about live aquatic plants!`

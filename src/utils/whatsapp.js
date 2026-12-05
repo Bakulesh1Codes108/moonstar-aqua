@@ -31,7 +31,7 @@ export function buildOrderStatusUrl(shortCode, origin = window.location.origin) 
  * Includes full customer name, mobile number, delivery address, delivery method, itemized bill & total.
  */
 export function buildCustomerOrderWhatsAppText(order, settings, origin = window.location.origin) {
-  const storeName = settings?.store_name || 'MOONSTAR AQUA';
+  const storeName = settings?.store_name || 'MoonStar Cart Aqua';
   const orderLink = buildOrderStatusUrl(order.short_code, origin);
   const itemLines = (order.items || []).map(
     (item) => `• ${item.qty} × ${item.name} — ${formatINRDecimal(Number(item.price) * Number(item.qty))}`
@@ -79,7 +79,7 @@ export function buildCustomerOrderWhatsAppText(order, settings, origin = window.
  * Store-to-Customer WhatsApp Receipt Format (payment collected manually by owner on WhatsApp)
  */
 export function buildWhatsAppReceiptText(order, settings, origin = window.location.origin) {
-  const storeName = settings?.store_name || 'MOONSTAR AQUA';
+  const storeName = settings?.store_name || 'MoonStar Cart Aqua';
   const orderLink = buildOrderStatusUrl(order.short_code, origin);
   const lines = (order.items || []).map(
     (item, idx) =>
@@ -130,7 +130,7 @@ export function buildWhatsAppLink(phone, text) {
  * Generates a formatted full-catalog price list ready to forward to any WhatsApp customer or group
  */
 export function buildFullCatalogWhatsAppText(categories, products, settings, origin = window.location.origin) {
-  const storeName = settings?.store_name || 'MOONSTAR AQUA';
+  const storeName = settings?.store_name || 'MoonStar Cart Aqua';
   const lines = [
     `🌙 *${storeName} — LIVE CATALOG & PRICE LIST*`,
     `Fresh nursery-grown aquatic plants & aquascaping supplies`,

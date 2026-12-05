@@ -7,7 +7,7 @@ import { buildWhatsAppLink } from '../utils/whatsapp';
 
 export default function Footer() {
   const { settings } = useStore();
-  const storeName = settings.store_name || 'MOONSTAR AQUA';
+  const storeName = settings.store_name || 'MoonStar Cart Aqua';
   const waHref = buildWhatsAppLink(
     settings.whatsapp_number || '919619001470',
     `Hi ${storeName}, I need help with an order.`

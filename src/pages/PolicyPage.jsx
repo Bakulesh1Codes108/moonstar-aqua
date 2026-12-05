@@ -6,7 +6,7 @@ export default function PolicyPage() {
   const { settings } = useStore();
   const [searchParams] = useSearchParams();
   const [tab, setTab] = useState(searchParams.get('tab') || 'shipping');
-  const storeName = settings.store_name || 'MOONSTAR AQUA';
+  const storeName = settings.store_name || 'MoonStar Cart Aqua';
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
