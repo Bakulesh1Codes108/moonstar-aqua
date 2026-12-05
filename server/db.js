@@ -256,6 +256,9 @@ if (!prodCols.includes('placement')) {
 if (!prodCols.includes('blog_article')) {
   db.exec("ALTER TABLE products ADD COLUMN blog_article TEXT DEFAULT ''");
 }
+if (!prodCols.includes('tank_looks')) {
+  db.exec("ALTER TABLE products ADD COLUMN tank_looks TEXT DEFAULT '[]'");
+}
 const ordColsAfter = db.prepare('PRAGMA table_info(orders)').all().map((c) => c.name);
 if (!ordColsAfter.includes('free_gift_included')) {
   db.exec("ALTER TABLE orders ADD COLUMN free_gift_included TEXT DEFAULT ''");

@@ -4,7 +4,10 @@ import { MessageCircle, Sparkles, X, Bell } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import {
   COMMUNITY_COOLDOWN_MS,
+  COMMUNITY_MAX_DISMISSALS,
   getCommunityDismissRemainingMs,
+  getDismissCount,
+  getVisitWaitRemainingMs,
   getVisitorId,
   hasJoinedCommunity,
   trackCommunityEvent,
@@ -15,7 +18,7 @@ export default function WhatsAppCommunityPopin() {
   const location = useLocation();
   const [visible, setVisible] = useState(false);
   const [joined, setJoined] = useState(() => hasJoinedCommunity());
-  const [cooldownTick, setCooldownTick] = useState(0);
+  const [gateTick, setGateTick] = useState(0);
 
   const communityUrl = String(
     settings.whatsapp_community_url || 'https://chat.whatsapp.com/GlpPCduoRi2G6O0Gr8ghzl'
@@ -46,40 +49,47 @@ export default function WhatsAppCommunityPopin() {
   }, [joined, location.pathname]);
 
   useEffect(() => {
-    if (!communityUrl || suppressedRoute || joined) {
+    const dismissCount = getDismissCount();
+    if (!communityUrl || suppressedRoute || joined || dismissCount >= COMMUNITY_MAX_DISMISSALS) {
       setVisible(false);
       return;
     }
 
-    const remainingMs = getCommunityDismissRemainingMs();
-    if (remainingMs > 0) {
+    // Must satisfy BOTH: >= 3 mins since landing AND (if cancelled once) >= 15 mins break
+    const visitWaitMs = getVisitWaitRemainingMs();
+    const cooldownWaitMs = getCommunityDismissRemainingMs();
+    const blockWaitMs = Math.max(visitWaitMs, cooldownWaitMs);
+    if (blockWaitMs > 0) {
       setVisible(false);
       const timer = setTimeout(
-        () => setCooldownTick((t) => t + 1),
-        Math.min(remainingMs + 100, COMMUNITY_COOLDOWN_MS + 1000)
+        () => setGateTick((t) => t + 1),
+        Math.min(blockWaitMs + 150, COMMUNITY_COOLDOWN_MS + 1000)
       );
       return () => clearTimeout(timer);
     }
 
+    const canShowNow = () =>
+      !hasJoinedCommunity() &&
+      getDismissCount() < COMMUNITY_MAX_DISMISSALS &&
+      getVisitWaitRemainingMs() === 0 &&
+      getCommunityDismissRemainingMs() === 0;
+
     const tryOpen = () => {
-      if (hasJoinedCommunity()) return;
-      if (getCommunityDismissRemainingMs() > 0) return;
-      setVisible(true);
+      if (canShowNow()) setVisible(true);
     };
 
     const handleScroll = () => {
       const sentinel = document.getElementById('community-scroll-sentinel');
       if (sentinel) {
         const rect = sentinel.getBoundingClientRect();
-        if (rect.top <= window.innerHeight + 60) {
+        if (rect.top <= window.innerHeight + 40) {
           tryOpen();
           return;
         }
       }
       const docHeight = document.documentElement.scrollHeight - window.innerHeight;
       const scrolledPct = docHeight > 0 ? window.scrollY / docHeight : 0;
-      const isProductPage = location.pathname.startsWith('/product/');
-      if (isProductPage ? scrolledPct >= 0.45 && window.scrollY > 420 : scrolledPct >= 0.5 && window.scrollY > 700) {
+      if (scrolledPct >= 0.65 && window.scrollY > 750) {
         tryOpen();
       }
     };
@@ -94,18 +104,18 @@ export default function WhatsAppCommunityPopin() {
     const sentinel = document.getElementById('community-scroll-sentinel');
     if (sentinel) observer.observe(sentinel);
     window.addEventListener('scroll', handleScroll, { passive: true });
-    const settleTimer = setTimeout(handleScroll, 500);
+    const settleTimer = setTimeout(handleScroll, 400);
 
     return () => {
       observer.disconnect();
       window.removeEventListener('scroll', handleScroll);
       clearTimeout(settleTimer);
     };
-  }, [communityUrl, suppressedRoute, joined, location.pathname, cooldownTick]);
+  }, [communityUrl, suppressedRoute, joined, location.pathname, gateTick]);
 
   const handleDismiss = () => {
     setVisible(false);
-    setCooldownTick((t) => t + 1);
+    setGateTick((t) => t + 1);
     trackCommunityEvent('DISMISSED', location.pathname);
   };
 

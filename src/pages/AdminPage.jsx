@@ -33,6 +33,7 @@ import ProductMedia from '../components/ProductMedia';
 import AdminCustomersTab from '../components/AdminCustomersTab';
 import AdminReviewsTab from '../components/AdminReviewsTab';
 import AdminBlogTab from '../components/AdminBlogTab';
+import { isLocalOwnerHost } from '../utils/adminAccess';
 import {
   buildFullCatalogWhatsAppText,
   buildWhatsAppLink,
@@ -52,6 +53,7 @@ const EMPTY_FORM = {
   stock_qty: 25,
   images: [],
   videos: [],
+  tank_looks: [],
   description: '',
   care_notes: '',
   blog_article: '',
@@ -95,7 +97,8 @@ export default function AdminPage() {
   const { categories, products, settings, refreshStore, showToast } = useStore();
   const [pin, setPin] = useState(() => sessionStorage.getItem(ADMIN_PIN_KEY) || '');
   const [authed, setAuthed] = useState(false);
-  const [pinInput, setPinInput] = useState('lotus123');
+  const [localAllowed, setLocalAllowed] = useState(() => isLocalOwnerHost());
+  const [pinInput, setPinInput] = useState('');
   const [tab, setTab] = useState('products');
 
   // Product modal state
@@ -103,6 +106,8 @@ export default function AdminPage() {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [imageUrlInput, setImageUrlInput] = useState('');
+  const [tankLookUrlInput, setTankLookUrlInput] = useState('');
+  const [tankLookCaption, setTankLookCaption] = useState('');
   const [uploading, setUploading] = useState(false);
   const [prodFilter, setProdFilter] = useState('');
 
@@ -135,14 +140,21 @@ export default function AdminPage() {
   };
 
   useEffect(() => {
-    if (pin) {
-      verifyPin(pin).then((ok) => {
-        if (!ok) {
-          sessionStorage.removeItem(ADMIN_PIN_KEY);
-          setPin('');
+    fetch('/api/admin/access-check')
+      .then((r) => (r.ok ? r.json() : { allowed: false }))
+      .then((d) => {
+        const ok = Boolean(d?.allowed) && isLocalOwnerHost();
+        setLocalAllowed(ok);
+        if (ok && pin) {
+          verifyPin(pin).then((valid) => {
+            if (!valid) {
+              sessionStorage.removeItem(ADMIN_PIN_KEY);
+              setPin('');
+            }
+          });
         }
-      });
-    }
+      })
+      .catch(() => setLocalAllowed(false));
   }, []);
 
   const loadAdminData = async (activePin) => {
@@ -212,6 +224,7 @@ export default function AdminPage() {
       stock_qty: p.stock_qty ?? 25,
       images: p.images || [],
       videos: p.videos || [],
+      tank_looks: Array.isArray(p.tank_looks) ? p.tank_looks : [],
       description: p.description || '',
       care_notes: p.care_notes || '',
       blog_article: p.blog_article || '',
@@ -267,6 +280,57 @@ export default function AdminPage() {
       setForm((prev) => ({ ...prev, images: [...prev.images, url] }));
     }
     setImageUrlInput('');
+  };
+
+  const handleTankLookUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/admin/upload', {
+        method: 'POST',
+        headers: { 'x-admin-pin': pin },
+        body: fd,
+      });
+      const data = await res.json();
+      if (res.ok && data.url) {
+        setForm((prev) => ({
+          ...prev,
+          tank_looks: [
+            ...(prev.tank_looks || []),
+            {
+              url: data.url,
+              type: data.kind === 'video' ? 'video' : 'image',
+              caption: tankLookCaption.trim(),
+            },
+          ],
+        }));
+        setTankLookCaption('');
+        showToast('Added tank look slide!');
+      } else {
+        showToast(data.error || 'Upload failed', 'error');
+      }
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleAddTankLookUrl = () => {
+    const url = tankLookUrlInput.trim();
+    if (!url) return;
+    const isVid = /\.(mp4|webm|mov)(\?|$)/i.test(url);
+    setForm((prev) => ({
+      ...prev,
+      tank_looks: [
+        ...(prev.tank_looks || []),
+        { url, type: isVid ? 'video' : 'image', caption: tankLookCaption.trim() },
+      ],
+    }));
+    setTankLookUrlInput('');
+    setTankLookCaption('');
   };
 
   const handleSaveProduct = async (e) => {
@@ -532,6 +596,25 @@ export default function AdminPage() {
     }
   };
 
+  if (!localAllowed) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16 text-center space-y-4">
+        <div className="rounded-3xl border border-[#DCE7E1] bg-white p-8 shadow-sm space-y-3">
+          <h1 className="font-display text-2xl font-bold text-[#0B3B2E]">404 — Page Not Found</h1>
+          <p className="text-xs text-[#587266]">
+            The page you requested does not exist on the public storefront.
+          </p>
+          <Link
+            to="/"
+            className="neu-btn-primary inline-flex rounded-xl px-5 py-2.5 text-xs font-extrabold text-white"
+          >
+            Back to MoonStar Cart Aqua
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   if (!authed) {
     return (
       <div className="mx-auto max-w-md px-4 py-16">
@@ -542,7 +625,7 @@ export default function AdminPage() {
           <div>
             <h1 className="font-display text-2xl font-bold text-[#0B3B2E]">Store Owner Admin</h1>
             <p className="mt-1 text-xs text-[#587266]">
-              Add new plants, upload photos, update prices, manage orders &amp; UPI settings.
+              Restricted to local store host only — add plants, upload media, manage orders &amp; UPI settings.
             </p>
           </div>
 
@@ -552,13 +635,10 @@ export default function AdminPage() {
               type="password"
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value)}
-              placeholder="Enter PIN"
+              placeholder="Enter Owner PIN"
+              autoFocus
               className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-4 py-2.5 text-sm font-semibold focus:border-[#0D5C46] focus:outline-none"
             />
-            <p className="text-[11px] text-[#5A7569]">
-              Default local PIN: <code className="rounded bg-[#EFF5F1] px-1.5 py-0.5 font-bold">lotus123</code> (you
-              can change it in Settings)
-            </p>
             <button
               type="submit"
               className="w-full rounded-xl bg-[#0B3B2E] py-3 text-sm font-extrabold text-white hover:bg-[#0F513E]"
@@ -2216,6 +2296,74 @@ export default function AdminPage() {
                             }))
                           }
                           aria-label="Remove video"
+                          className="absolute right-0.5 top-0.5 rounded-full bg-black/70 p-0.5 text-white"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* "How This Looks in a Tank" Carousel Media */}
+              <div className="rounded-2xl border border-[#DCE7E1] bg-[#FAFDFB] p-4 space-y-3">
+                <label className="block text-xs font-bold text-[#355246]">
+                  &ldquo;How This Looks in a Tank&rdquo; Carousel (Photos &amp; Videos shown in minimizable showcase)
+                </label>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    value={tankLookCaption}
+                    onChange={(e) => setTankLookCaption(e.target.value)}
+                    placeholder="Optional caption (e.g. 2ft low-tech tank @ week 4)"
+                    className="rounded-xl border border-[#D4E2DA] bg-white px-3 py-2 text-xs"
+                  />
+                  <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0D5C46] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#094736]">
+                    <Upload className="h-4 w-4" />
+                    {uploading ? 'Uploading...' : 'Upload Tank Look Photo/Video'}
+                    <input
+                      type="file"
+                      accept="image/*,video/*"
+                      onChange={handleTankLookUpload}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={tankLookUrlInput}
+                    onChange={(e) => setTankLookUrlInput(e.target.value)}
+                    placeholder="Or paste photo / .mp4 video URL for tank carousel..."
+                    className="flex-1 rounded-xl border border-[#D4E2DA] bg-white px-3 py-2 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddTankLookUrl}
+                    className="rounded-xl border border-[#0D5C46] px-3 py-2 text-xs font-bold text-[#0D5C46]"
+                  >
+                    Add Slide
+                  </button>
+                </div>
+                {(form.tank_looks || []).length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {(form.tank_looks || []).map((slide, idx) => (
+                      <div key={`tl-${idx}`} className="relative h-16 w-20 overflow-hidden rounded-xl border border-[#0D5C46]">
+                        {slide.type === 'video' ? (
+                          <video src={slide.url} muted className="h-full w-full object-cover" />
+                        ) : (
+                          <img src={slide.url} alt="" className="h-full w-full object-cover" />
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm((prev) => ({
+                              ...prev,
+                              tank_looks: (prev.tank_looks || []).filter((_, i) => i !== idx),
+                            }))
+                          }
+                          aria-label="Remove tank look slide"
                           className="absolute right-0.5 top-0.5 rounded-full bg-black/70 p-0.5 text-white"
                         >
                           <X className="h-3 w-3" />

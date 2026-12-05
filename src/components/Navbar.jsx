@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import MoonstarLogo from './MoonstarLogo';
+import { isLocalOwnerHost } from '../utils/adminAccess';
 import { trackCommunityEvent } from '../utils/community';
 import { buildWhatsAppLink, formatINR } from '../utils/whatsapp';
 
@@ -239,13 +240,15 @@ export default function Navbar() {
               Policies
             </Link>
 
-            <Link
-              to="/admin"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#CBE0D5] bg-[#F2F8F5] px-3 py-1 text-xs font-bold text-[#0D5C46] hover:bg-[#E1F0E8]"
-            >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Add Products / Admin
-            </Link>
+            {isLocalOwnerHost() && (
+              <Link
+                to="/admin"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#CBE0D5] bg-[#F2F8F5] px-3 py-1 text-xs font-bold text-[#0D5C46] hover:bg-[#E1F0E8]"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Add Products / Admin
+              </Link>
+            )}
           </nav>
 
           {/* Right: Actions */}
@@ -516,16 +519,18 @@ export default function Navbar() {
                 Contact on WhatsApp
               </a>
 
-              <div className="pt-3 mt-3 border-t border-[#E6EFEA]">
-                <Link
-                  to="/admin"
-                  onClick={() => setDrawerOpen(false)}
-                  className="flex items-center gap-2.5 rounded-xl bg-[#0B3B2E] px-3.5 py-2.5 text-sm font-bold text-white"
-                >
-                  <ShieldCheck className="h-4 w-4" />
-                  Store Admin (Add Products)
-                </Link>
-              </div>
+              {isLocalOwnerHost() && (
+                <div className="pt-3 mt-3 border-t border-[#E6EFEA]">
+                  <Link
+                    to="/admin"
+                    onClick={() => setDrawerOpen(false)}
+                    className="flex items-center gap-2.5 rounded-xl bg-[#0B3B2E] px-3.5 py-2.5 text-sm font-bold text-white"
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    Store Admin (Add Products)
+                  </Link>
+                </div>
+              )}
             </div>
           </div>
         </div>

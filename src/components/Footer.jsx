@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Phone, Mail, MapPin, MessageCircle, ShieldCheck } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import MoonstarLogo from './MoonstarLogo';
+import { isLocalOwnerHost } from '../utils/adminAccess';
 import { trackCommunityEvent } from '../utils/community';
 import { buildWhatsAppLink } from '../utils/whatsapp';
 
@@ -120,12 +121,14 @@ export default function Footer() {
                 DPDP 2023 Privacy &amp; Data Rights
               </Link>
             </li>
-            <li>
-              <Link to="/admin" className="inline-flex items-center gap-1.5 font-semibold text-[#7EE2B8] hover:text-white">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Owner Admin Panel
-              </Link>
-            </li>
+            {isLocalOwnerHost() && (
+              <li>
+                <Link to="/admin" className="inline-flex items-center gap-1.5 font-semibold text-[#7EE2B8] hover:text-white">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  Owner Admin Panel
+                </Link>
+              </li>
+            )}
           </ul>
         </div>
       </div>

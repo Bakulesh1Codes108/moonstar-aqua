@@ -159,7 +159,24 @@ function normalizeOtpPhone(phone) {
   return digits.slice(-10);
 }
 
+function isLocalOwnerRequest(req) {
+  const hasCfProxy = Boolean(
+    req.headers['cf-connecting-ip'] ||
+      req.headers['cf-ray'] ||
+      req.headers['cf-visitor'] ||
+      req.headers['x-forwarded-for']
+  );
+  const host = String(req.headers['host'] || '').toLowerCase();
+  const remoteAddr = String(req.socket?.remoteAddress || req.ip || '').trim();
+  const isLoopbackIp = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(remoteAddr);
+  const isLocalHost = host.startsWith('localhost:') || host === 'localhost' || host.startsWith('127.0.0.1:') || host === '127.0.0.1';
+  return !hasCfProxy && isLocalHost && isLoopbackIp;
+}
+
 function checkAdminAuth(req, res, next) {
+  if (!isLocalOwnerRequest(req)) {
+    return res.status(403).json({ error: 'Owner Admin panel is only accessible on the store host computer (localhost).' });
+  }
   const pin = req.headers['x-admin-pin'] || '';
   const currentPin = getSettingsObj().admin_pin || 'lotus123';
   if (pin !== currentPin) {
@@ -167,6 +184,14 @@ function checkAdminAuth(req, res, next) {
   }
   next();
 }
+
+app.get('/api/admin/access-check', (req, res) => {
+  const allowed = isLocalOwnerRequest(req);
+  if (!allowed) {
+    return res.status(403).json({ allowed: false });
+  }
+  res.json({ allowed: true });
+});
 
 function getIstParts() {
   const now = new Date();
@@ -245,6 +270,7 @@ function hydrateProduct(row, activePromos = []) {
     is_best_seller: Boolean(row.is_best_seller),
     images: JSON.parse(row.images || '[]'),
     videos: JSON.parse(row.videos || '[]'),
+    tank_looks: JSON.parse(row.tank_looks || '[]'),
     base_price: basePrice,
     effective_price: effectivePrice,
     active_promo: bestPromo
@@ -896,6 +922,9 @@ app.post('/api/dpdp/request', verificationLimiter, (req, res) => {
 // --- ADMIN ROUTES ---
 
 app.post('/api/admin/login', adminLoginLimiter, (req, res) => {
+  if (!isLocalOwnerRequest(req)) {
+    return res.status(403).json({ error: 'Owner Admin panel is only accessible on the local store computer.' });
+  }
   const pin = String(req.body?.pin || '');
   const currentPin = getSettingsObj().admin_pin || 'lotus123';
   if (pin !== currentPin) {
@@ -961,6 +990,7 @@ app.post('/api/admin/products', checkAdminAuth, (req, res) => {
     stock_qty = 25,
     images = [],
     videos = [],
+    tank_looks = [],
     description = '',
     care_notes = '',
     blog_article = '',
@@ -981,15 +1011,21 @@ app.post('/api/admin/products', checkAdminAuth, (req, res) => {
 
   const cleanImages = Array.isArray(images) ? images.filter(Boolean) : [];
   const cleanVideos = Array.isArray(videos) ? videos.filter(Boolean) : [];
+  const cleanTankLooks = Array.isArray(tank_looks)
+    ? tank_looks
+        .filter((t) => t && t.url)
+        .slice(0, 12)
+        .map((t) => ({ url: String(t.url), type: t.type === 'video' ? 'video' : 'image', caption: String(t.caption || '').trim() }))
+    : [];
 
   const info = db
     .prepare(`
       INSERT INTO products (
         name, slug, category_id, price, mrp, in_stock, stock_qty,
-        images, videos, description, care_notes, blog_article, featured, is_frozen, freeze_reason,
+        images, videos, tank_looks, description, care_notes, blog_article, featured, is_frozen, freeze_reason,
         is_best_seller, offer_badge, light_level, co2_level, difficulty, placement
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
     .run(
       name.trim(),
@@ -1001,6 +1037,7 @@ app.post('/api/admin/products', checkAdminAuth, (req, res) => {
       Number(stock_qty || 0),
       JSON.stringify(cleanImages),
       JSON.stringify(cleanVideos),
+      JSON.stringify(cleanTankLooks),
       String(description).trim(),
       String(care_notes).trim(),
       String(blog_article || '').trim(),
@@ -1035,11 +1072,17 @@ app.put('/api/admin/products/:id', checkAdminAuth, (req, res) => {
   const b = req.body || {};
   const nextImages = Array.isArray(b.images) ? b.images.filter(Boolean) : JSON.parse(existing.images || '[]');
   const nextVideos = Array.isArray(b.videos) ? b.videos.filter(Boolean) : JSON.parse(existing.videos || '[]');
+  const nextTankLooks = Array.isArray(b.tank_looks)
+    ? b.tank_looks
+        .filter((t) => t && t.url)
+        .slice(0, 12)
+        .map((t) => ({ url: String(t.url), type: t.type === 'video' ? 'video' : 'image', caption: String(t.caption || '').trim() }))
+    : JSON.parse(existing.tank_looks || '[]');
 
   db.prepare(`
     UPDATE products
     SET name = ?, slug = ?, category_id = ?, price = ?, mrp = ?, in_stock = ?,
-        stock_qty = ?, images = ?, videos = ?, description = ?, care_notes = ?, blog_article = ?,
+        stock_qty = ?, images = ?, videos = ?, tank_looks = ?, description = ?, care_notes = ?, blog_article = ?,
         featured = ?, is_frozen = ?, freeze_reason = ?, is_best_seller = ?, offer_badge = ?,
         light_level = ?, co2_level = ?, difficulty = ?, placement = ?
     WHERE id = ?
@@ -1053,6 +1096,7 @@ app.put('/api/admin/products/:id', checkAdminAuth, (req, res) => {
     b.stock_qty !== undefined ? Number(b.stock_qty) : existing.stock_qty,
     JSON.stringify(nextImages),
     JSON.stringify(nextVideos),
+    JSON.stringify(nextTankLooks),
     b.description !== undefined ? String(b.description).trim() : existing.description,
     b.care_notes !== undefined ? String(b.care_notes).trim() : existing.care_notes,
     b.blog_article !== undefined ? String(b.blog_article || '').trim() : (existing.blog_article || ''),

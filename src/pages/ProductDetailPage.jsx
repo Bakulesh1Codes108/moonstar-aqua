@@ -15,6 +15,12 @@ import {
   BookOpen,
   ChevronDown,
   Facebook,
+  ZoomIn,
+  ZoomOut,
+  ChevronLeft,
+  ChevronRight,
+  X,
+  Images,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/ProductCard';
@@ -34,6 +40,12 @@ export default function ProductDetailPage() {
   const [pinResult, setPinResult] = useState(null);
   const [pinError, setPinError] = useState('');
   const [productBlogOpen, setProductBlogOpen] = useState(false);
+  const [tankLooksOpen, setTankLooksOpen] = useState(true);
+  const [tankSlideIdx, setTankSlideIdx] = useState(0);
+  const [zoomHover, setZoomHover] = useState(false);
+  const [zoomOrigin, setZoomOrigin] = useState({ x: 50, y: 50 });
+  const [zoomModalOpen, setZoomModalOpen] = useState(false);
+  const [modalZoomed, setModalZoomed] = useState(false);
 
   const handleCheckPin = async (e) => {
     e.preventDefault();
@@ -154,17 +166,65 @@ export default function ProductDetailPage() {
       </button>
 
       <div className="grid gap-8 rounded-3xl glass-card p-5 lg:grid-cols-12 lg:p-8">
-        {/* Image & Video Gallery */}
-        <div className="space-y-3 lg:col-span-6">
-          <div className="relative aspect-square overflow-hidden rounded-2xl bg-[#EFF5F1]">
+        {/* Image & Video Gallery + Amazon Zoom + How It Looks in Tank Carousel + Mini-Blog */}
+        <div className="space-y-4 lg:col-span-6">
+          <div
+            onMouseEnter={() => activeMedia?.type !== 'video' && setZoomHover(true)}
+            onMouseLeave={() => setZoomHover(false)}
+            onMouseMove={(e) => {
+              if (activeMedia?.type === 'video') return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+              const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+              setZoomOrigin({ x, y });
+            }}
+            onClick={() => {
+              if (activeMedia) {
+                setModalZoomed(false);
+                setZoomModalOpen(true);
+              }
+            }}
+            className="group relative aspect-square cursor-zoom-in overflow-hidden rounded-2xl bg-[#EFF5F1]"
+          >
             {activeMedia ? (
               activeMedia.type === 'video' ? (
-                <video src={activeMedia.url} controls autoPlay loop muted playsInline className="h-full w-full object-cover" />
+                <video
+                  src={activeMedia.url}
+                  controls
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  onClick={(e) => e.stopPropagation()}
+                  className="h-full w-full object-cover"
+                />
               ) : (
-                <img src={activeMedia.url} alt={product.name} className="h-full w-full object-cover" />
+                <img
+                  src={activeMedia.url}
+                  alt={product.name}
+                  style={{
+                    transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
+                    transform: zoomHover ? 'scale(2.15)' : 'scale(1)',
+                  }}
+                  className="h-full w-full object-cover transition-transform duration-150 ease-out"
+                />
               )
             ) : (
               <ProductMedia images={[]} videos={[]} alt={product.name} />
+            )}
+            {activeMedia && activeMedia.type !== 'video' && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setModalZoomed(false);
+                  setZoomModalOpen(true);
+                }}
+                className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur-xs transition group-hover:bg-black/75"
+              >
+                <ZoomIn className="h-3.5 w-3.5" />
+                <span>{zoomHover ? 'Move cursor to inspect • Click to expand' : 'Hover / Tap to Zoom'}</span>
+              </button>
             )}
             {off > 0 && (
               <span className="absolute left-3.5 top-3.5 rounded-full bg-[#D97706] px-3 py-1 text-xs font-extrabold text-white shadow-sm">
@@ -172,7 +232,10 @@ export default function ProductDetailPage() {
               </span>
             )}
             <button
-              onClick={handleShare}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleShare();
+              }}
               title="Share product link"
               className="absolute right-3.5 top-3.5 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[#11221B] shadow-md backdrop-blur-xs hover:bg-white"
             >
@@ -182,6 +245,7 @@ export default function ProductDetailPage() {
               href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(window.location.href)}`}
               target="_blank"
               rel="noreferrer"
+              onClick={(e) => e.stopPropagation()}
               title="Share / Market on Facebook"
               aria-label="Share product on Facebook"
               className="absolute right-16 top-3.5 flex h-10 items-center gap-1.5 rounded-full bg-[#1877F2]/95 px-3 text-[11px] font-extrabold text-white shadow-md backdrop-blur-xs hover:bg-[#166FE5]"
@@ -210,6 +274,149 @@ export default function ProductDetailPage() {
               ))}
             </div>
           )}
+
+          {/* Minimizable "How This Looks in a Tank" Carousel (fills space cleanly under product image) */}
+          {(() => {
+            const tankSlides =
+              Array.isArray(product.tank_looks) && product.tank_looks.length > 0
+                ? product.tank_looks
+                : [
+                    {
+                      url: '/media/aquascape-poster.jpg',
+                      type: 'image',
+                      caption: `${product.name} inside a natural lush aquascape setup`,
+                    },
+                    {
+                      url: '/media/aquascape-hero.mp4',
+                      type: 'video',
+                      caption: `Submerged live flow & growth preview in our Dahisar nursery tank`,
+                    },
+                  ];
+            const safeIdx = tankSlideIdx % tankSlides.length;
+            const currentSlide = tankSlides[safeIdx];
+            return (
+              <div className="rounded-2xl border border-[#DCE7E1] bg-[#FAFDFB] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setTankLooksOpen((v) => !v)}
+                  aria-expanded={tankLooksOpen}
+                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[#EFF7F3]/70 transition"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Images className="h-4 w-4 shrink-0 text-[#0D5C46]" />
+                    <span className="text-xs font-extrabold text-[#0B3B2E]">
+                      How This Looks in a Tank ({tankSlides.length})
+                    </span>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#5A7569]">
+                    {tankLooksOpen ? 'Minimize' : 'Open Carousel'}
+                    <ChevronDown className={`h-4 w-4 transition-transform ${tankLooksOpen ? 'rotate-180' : ''}`} />
+                  </span>
+                </button>
+
+                {tankLooksOpen && (
+                  <div className="border-t border-[#E5ECE8] p-3 space-y-2.5">
+                    <div className="relative aspect-[16/9] overflow-hidden rounded-xl bg-[#0B2B22]">
+                      {currentSlide.type === 'video' ? (
+                        <video
+                          src={currentSlide.url}
+                          controls
+                          muted
+                          playsInline
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <img
+                          src={currentSlide.url}
+                          alt={currentSlide.caption || `${product.name} in aquarium`}
+                          className="h-full w-full object-cover"
+                        />
+                      )}
+                      {tankSlides.length > 1 && (
+                        <>
+                          <button
+                            type="button"
+                            aria-label="Previous tank look slide"
+                            onClick={() =>
+                              setTankSlideIdx((i) => (i - 1 + tankSlides.length) % tankSlides.length)
+                            }
+                            className="absolute left-2 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white hover:bg-black/80"
+                          >
+                            <ChevronLeft className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Next tank look slide"
+                            onClick={() => setTankSlideIdx((i) => (i + 1) % tankSlides.length)}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white hover:bg-black/80"
+                          >
+                            <ChevronRight className="h-4 w-4" />
+                          </button>
+                        </>
+                      )}
+                      <span className="absolute right-2 bottom-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white">
+                        {safeIdx + 1} / {tankSlides.length}
+                      </span>
+                    </div>
+
+                    {currentSlide.caption && (
+                      <p className="text-[11px] font-medium text-[#355246]">{currentSlide.caption}</p>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* Minimized Short Summary Blog (Admin-Only Editable, Minimizable) */}
+          <article className="rounded-2xl border border-[#DCE7E1] bg-white overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setProductBlogOpen((v) => !v)}
+              aria-expanded={productBlogOpen}
+              className="flex w-full items-center justify-between gap-3 p-4 text-left hover:bg-[#FAFDFB] transition"
+            >
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F2EC] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0D5C46]">
+                    <BookOpen className="h-3 w-3" /> Product Mini-Blog Summary
+                  </span>
+                  <span className="text-[11px] font-semibold text-[#5A7569]">
+                    {productBlogOpen ? 'Minimize' : 'Tap to read care guide'}
+                  </span>
+                </div>
+                <h2 className="font-display text-sm font-bold text-[#0B3B2E]">
+                  How to Grow &amp; Scape {product.name}
+                </h2>
+              </div>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-[#0B3B2E] transition-transform ${productBlogOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+
+            {productBlogOpen && (
+              <div className="border-t border-[#E5ECE8] p-4 space-y-3 text-xs leading-relaxed text-[#2C463B]">
+                {product.blog_article && product.blog_article.trim() ? (
+                  <div className="whitespace-pre-line">{product.blog_article}</div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <p>
+                      <strong>1. Scaping &amp; Tank Role:</strong> Nursery-grown in clean Indian water for{' '}
+                      <strong>{product.placement || 'Midground'}</strong> placement ({product.difficulty || 'Easy'} care).
+                    </p>
+                    <p>
+                      <strong>2. Light &amp; Water Specs:</strong> Best under <strong>{product.light_level || 'Low'}</strong>{' '}
+                      LED lighting (6–8 hrs/day) and{' '}
+                      <strong>{product.co2_level === 'Low' ? 'No CO₂ needed' : `${product.co2_level} CO₂`}</strong> at 22–27°C.
+                    </p>
+                    <p>
+                      <strong>3. Planting Tip:</strong> Rinse gently in dechlorinated tank water on arrival and plant with clean tweezers.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </article>
         </div>
 
         {/* Details & CTAs */}
@@ -464,82 +671,63 @@ export default function ProductDetailPage() {
         </div>
       </section>
 
-      {/* Minimized Short Summary Blog per Product (Admin-only Editable, Collapsed before Reviews) */}
-      <article className="mt-8 rounded-3xl glass-card overflow-hidden transition-all">
-        <button
-          type="button"
-          onClick={() => setProductBlogOpen((v) => !v)}
-          aria-expanded={productBlogOpen}
-          className="flex w-full items-center justify-between gap-4 p-5 text-left hover:bg-white/40 transition"
-        >
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F2EC] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0D5C46]">
-                <BookOpen className="h-3 w-3" /> Product Mini-Blog Summary
-              </span>
-              <span className="text-[11px] font-semibold text-[#5A7569]">
-                {productBlogOpen ? 'Click to minimize' : 'Minimized • Tap to read grow & care notes'}
-              </span>
-            </div>
-            <h2 className="font-display text-base font-bold text-[#0B3B2E] sm:text-lg">
-              How to Grow &amp; Scape {product.name}
-            </h2>
-            {!productBlogOpen && (
-              <p className="truncate text-xs text-[#436053]">
-                {product.blog_article && product.blog_article.trim()
-                  ? product.blog_article.split('\n')[0]
-                  : `${product.difficulty || 'Easy'} care • ${product.light_level || 'Low'} light • Tap to open quick planting & unboxing tips`}
-              </p>
-            )}
-          </div>
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#DCE7E1] bg-white text-[#0B3B2E]">
-            <ChevronDown className={`h-4 w-4 transition-transform ${productBlogOpen ? 'rotate-180' : ''}`} />
-          </span>
-        </button>
-
-        {productBlogOpen && (
-          <div className="border-t border-[#E5ECE8] p-5 sm:p-6 space-y-4">
-            {product.blog_article && product.blog_article.trim() ? (
-              <div className="space-y-3 text-sm leading-relaxed text-[#2C463B] whitespace-pre-line">
-                {product.blog_article}
-              </div>
-            ) : (
-              <div className="grid gap-4 md:grid-cols-3 text-xs leading-relaxed text-[#2C463B]">
-                <div className="rounded-2xl bg-[#FAFDFB] border border-[#E5EDE8] p-4 space-y-1.5">
-                  <p className="text-sm font-extrabold text-[#0B3B2E]">1. Why Hobbyists Choose It</p>
-                  <p>
-                    <strong>{product.name}</strong> is nursery-raised in clean Indian water conditions for{' '}
-                    <strong>{product.placement || 'Midground'}</strong> placement. Rated{' '}
-                    <strong>{product.difficulty || 'Easy'}</strong> difficulty, it adapts quickly to new planted tanks
-                    and helps naturally absorb excess nitrates.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-[#FAFDFB] border border-[#E5EDE8] p-4 space-y-1.5">
-                  <p className="text-sm font-extrabold text-[#0B3B2E]">2. Lighting, Substrate &amp; CO₂</p>
-                  <p>
-                    Thrives under <strong>{product.light_level || 'Low'}</strong> aquarium lighting (6–8 hrs/day) and{' '}
-                    <strong>{product.co2_level === 'Low' ? 'No CO₂ needed' : `${product.co2_level} CO₂`}</strong>.
-                    Keep water around 22–27°C (pH 6.2–7.4) with weekly all-in-one macro/micro liquid nutrition.
-                  </p>
-                </div>
-                <div className="rounded-2xl bg-[#FAFDFB] border border-[#E5EDE8] p-4 space-y-1.5">
-                  <p className="text-sm font-extrabold text-[#0B3B2E]">3. Planting &amp; Unboxing Tip</p>
-                  <p>
-                    Rinse gently in dechlorinated tank water on arrival. Trim older outer roots lightly before planting
-                    with aquascaping tweezers.
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </article>
-
       {/* Amazon-style Product Reviews, Customer Photos & Videos */}
       <AmazonReviewsSection
         productId={product.id}
         heading={`Customer Reviews for ${product.name}`}
       />
+
+      {/* Amazon-style Full-Screen Image Zoom Modal */}
+      {zoomModalOpen && activeMedia && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Product image zoom viewer"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/85 p-4"
+          onClick={() => setZoomModalOpen(false)}
+        >
+          <div className="mb-3 flex w-full max-w-4xl items-center justify-between text-white" onClick={(e) => e.stopPropagation()}>
+            <p className="text-xs font-bold truncate pr-4">{product.name}</p>
+            <div className="flex items-center gap-2">
+              {activeMedia.type !== 'video' && (
+                <button
+                  type="button"
+                  onClick={() => setModalZoomed((z) => !z)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold hover:bg-white/25"
+                >
+                  {modalZoomed ? <ZoomOut className="h-4 w-4" /> : <ZoomIn className="h-4 w-4" />}
+                  {modalZoomed ? 'Reset 1x' : 'Zoom 2.2x'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setZoomModalOpen(false)}
+                aria-label="Close zoom viewer"
+                className="rounded-full bg-white/15 p-2 hover:bg-white/25"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div
+            className="relative max-h-[82vh] max-w-4xl overflow-auto rounded-2xl bg-black/50"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {activeMedia.type === 'video' ? (
+              <video src={activeMedia.url} controls autoPlay className="max-h-[80vh] rounded-xl" />
+            ) : (
+              <img
+                src={activeMedia.url}
+                alt={product.name}
+                onClick={() => setModalZoomed((z) => !z)}
+                style={{ transform: modalZoomed ? 'scale(2.2)' : 'scale(1)', transformOrigin: 'center center' }}
+                className="max-h-[80vh] cursor-zoom-in rounded-xl transition-transform duration-200"
+              />
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Other Products in Store */}
       {related.length > 0 && (
