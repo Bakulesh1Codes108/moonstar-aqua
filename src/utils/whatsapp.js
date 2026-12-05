@@ -55,6 +55,9 @@ export function buildCustomerOrderWhatsAppText(order, settings, origin = window.
     `*ORDER BILL #${order.order_number}*`,
     '--------------------------------',
     ...itemLines,
+    Number(order.email_discount_amount) > 0
+      ? `• 🎟️ Verified Email Discount — -${formatINRDecimal(order.email_discount_amount)}`
+      : '',
     Number(order.gift_wrap_fee) > 0
       ? `• 🎁 Gift Pack & Note — ${formatINRDecimal(order.gift_wrap_fee)}`
       : '',

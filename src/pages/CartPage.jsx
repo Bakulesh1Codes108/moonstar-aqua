@@ -77,11 +77,24 @@ export default function CartPage() {
   const [instructions, setInstructions] = useState('');
   const [shippingMethod, setShippingMethod] = useState('PAN_INDIA_AIR');
   const [giftWrap, setGiftWrap] = useState(false);
+  const [showLiveTerms, setShowLiveTerms] = useState(false);
+  const [agreedTerms, setAgreedTerms] = useState(false);
+  const [verifiedEmail, setVerifiedEmail] = useState(() => localStorage.getItem('moonstar_verified_email_v1') || '');
+  const [emailOtpSent, setEmailOtpSent] = useState(false);
+  const [emailCodeInput, setEmailCodeInput] = useState('');
+  const [emailScreenCode, setEmailScreenCode] = useState('');
+  const [emailBusy, setEmailBusy] = useState(false);
   const [otpModalOpen, setOtpModalOpen] = useState(false);
   const [pendingSubmitAfterOtp, setPendingSubmitAfterOtp] = useState(false);
   const [verifiedPhone, setVerifiedPhone] = useState(() => localStorage.getItem(VERIFIED_PHONE_KEY) || '');
 
   const otpRequired = String(settings.otp_required_checkout || 'false') === 'true';
+  const emailDiscountEnabled = String(settings.email_discount_enabled || 'true') === 'true';
+  const emailDiscountPct = Number(settings.email_discount_percent || 5);
+  const cleanEmail = String(address.customer_email || '').trim().toLowerCase();
+  const isEmailVerified = Boolean(emailDiscountEnabled && cleanEmail && verifiedEmail === cleanEmail);
+  const emailDiscountAmount = isEmailVerified ? Math.round((itemTotal * emailDiscountPct) / 100) : 0;
+
   const freeAbove = Number(settings.free_delivery_above || 999);
   const freeGiftMin = Number(settings.free_gift_threshold || 600);
   const freeGiftName = settings.free_gift_name || 'Free Live Aquatic Plant Cutting';
@@ -89,7 +102,61 @@ export default function CartPage() {
   const vipBonusName = settings.vip_bonus_name || 'Priority Insulated Packing + Bonus Floater';
   const giftWrapFee = Number(settings.gift_wrap_fee || 99);
   const effectiveDeliveryCharge = shippingMethod === 'MUMBAI_PORTER' ? 0 : deliveryCharge;
-  const finalGrandTotal = itemTotal + effectiveDeliveryCharge + (giftWrap ? giftWrapFee : 0);
+  const finalGrandTotal = Math.max(0, itemTotal - emailDiscountAmount) + effectiveDeliveryCharge + (giftWrap ? giftWrapFee : 0);
+
+  const handleSendEmailDiscountOtp = async () => {
+    if (!cleanEmail) {
+      showToast('Enter your email address first', 'error');
+      return;
+    }
+    setEmailBusy(true);
+    setEmailScreenCode('');
+    try {
+      const res = await fetch('/api/email-discount/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || 'Could not send email code', 'error');
+      } else {
+        setEmailOtpSent(true);
+        if (data.dev_code) setEmailScreenCode(data.dev_code);
+        showToast(
+          data.dev_code
+            ? `Verification code ready: ${data.dev_code}`
+            : `Sent verification code to ${cleanEmail}!`
+        );
+      }
+    } finally {
+      setEmailBusy(false);
+    }
+  };
+
+  const handleVerifyEmailCode = async () => {
+    if (!emailCodeInput.trim()) return;
+    setEmailBusy(true);
+    try {
+      const res = await fetch('/api/email-discount/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail, code: emailCodeInput.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || 'Invalid code', 'error');
+      } else {
+        localStorage.setItem('moonstar_verified_email_v1', cleanEmail);
+        setVerifiedEmail(cleanEmail);
+        setEmailOtpSent(false);
+        setEmailScreenCode('');
+        showToast(`Email verified! Extra ${data.discountPercent}% OFF applied.`);
+      }
+    } finally {
+      setEmailBusy(false);
+    }
+  };
 
   const currentPhone10 = String(address.customer_phone || '').replace(/\D/g, '').slice(-10);
   const isPhoneVerified = Boolean(currentPhone10.length === 10 && verifiedPhone === currentPhone10);
@@ -126,6 +193,8 @@ export default function CartPage() {
           payment_method: 'WHATSAPP_BILL',
           shipping_method: shippingMethod,
           gift_wrap: giftWrap,
+          dpdp_consent: agreedTerms,
+          live_terms_accepted: agreedTerms,
           items: cart.map((i) => ({ productId: i.productId, qty: i.qty })),
         }),
       });
@@ -154,6 +223,11 @@ export default function CartPage() {
 
     if (!address.customer_name.trim() || !address.customer_phone.trim() || !address.address_line.trim()) {
       showToast('Please fill your name, WhatsApp number, and delivery address', 'error');
+      return;
+    }
+
+    if (!agreedTerms) {
+      showToast('Please accept the Live Fauna & Plants Terms and DPDP 2023 notice before checkout', 'error');
       return;
     }
 
@@ -401,17 +475,64 @@ export default function CartPage() {
               </div>
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-bold text-[#355246]">
-                Email Address (Optional — saves to your customer profile &amp; order history)
-              </label>
-              <input
-                type="email"
-                value={address.customer_email || ''}
-                onChange={(e) => handleField('customer_email', e.target.value)}
-                placeholder="name@example.com"
-                className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3.5 py-2.5 text-sm text-[#11221B] focus:border-[#0D5C46] focus:outline-none"
-              />
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-xs font-bold text-[#355246]">
+                  Email Address (Saves profile{emailDiscountEnabled ? ` + Extra ${emailDiscountPct}% OFF on verify` : ''})
+                </label>
+                {isEmailVerified && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[10px] font-extrabold text-[#15803D]">
+                    <CheckCircle2 className="h-3 w-3" /> Verified ({emailDiscountPct}% OFF)
+                  </span>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="email"
+                  value={address.customer_email || ''}
+                  onChange={(e) => handleField('customer_email', e.target.value)}
+                  placeholder="name@example.com"
+                  className="flex-1 rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3.5 py-2.5 text-sm text-[#11221B] focus:border-[#0D5C46] focus:outline-none"
+                />
+                {emailDiscountEnabled && !isEmailVerified && (
+                  <button
+                    type="button"
+                    disabled={emailBusy}
+                    onClick={handleSendEmailDiscountOtp}
+                    className="neu-btn shrink-0 rounded-xl border border-[#0D5C46]/30 px-3.5 py-2 text-xs font-extrabold text-[#0D5C46] disabled:opacity-60"
+                  >
+                    {emailBusy ? 'Sending...' : `Get ${emailDiscountPct}% OFF`}
+                  </button>
+                )}
+              </div>
+
+              {emailOtpSent && !isEmailVerified && (
+                <div className="rounded-xl border border-[#CBE0D5] bg-[#EFF7F3] p-3 space-y-2 text-xs">
+                  {emailScreenCode && (
+                    <p className="font-bold text-[#0B3B2E]">
+                      Instant Verification Code: <code className="rounded bg-white px-2 py-0.5 font-mono text-sm">{emailScreenCode}</code>
+                    </p>
+                  )}
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      maxLength={6}
+                      value={emailCodeInput}
+                      onChange={(e) => setEmailCodeInput(e.target.value.replace(/\D/g, ''))}
+                      placeholder="Enter 6-digit email code"
+                      className="flex-1 rounded-xl border border-[#CBE0D5] bg-white px-3 py-1.5 text-xs font-bold tracking-widest"
+                    />
+                    <button
+                      type="button"
+                      disabled={emailBusy}
+                      onClick={handleVerifyEmailCode}
+                      className="rounded-xl bg-[#0D5C46] px-4 py-1.5 text-xs font-extrabold text-white hover:bg-[#094736]"
+                    >
+                      Verify Code
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
@@ -617,6 +738,12 @@ export default function CartPage() {
                   Add {formatINR(freeAbove - itemTotal)} more for FREE delivery!
                 </p>
               )}
+              {emailDiscountAmount > 0 && (
+                <div className="flex justify-between font-extrabold text-[#15803D]">
+                  <span>Verified Email Discount ({emailDiscountPct}% OFF)</span>
+                  <span>−{formatINR(emailDiscountAmount)}</span>
+                </div>
+              )}
               {giftWrap && (
                 <div className="flex justify-between text-[#4A6559]">
                   <span>Gift Pack &amp; Handwritten Note</span>
@@ -627,6 +754,45 @@ export default function CartPage() {
                 <span>Grand Total</span>
                 <span>{formatINR(finalGrandTotal)}</span>
               </div>
+            </div>
+
+            {/* Live Fishes, Shrimps, Snails & Plants Terms + India DPDP 2023 Consent */}
+            <div className="rounded-2xl border border-[#DCE7E1] bg-[#FAFDFB] p-3.5 space-y-2.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-extrabold text-[#0B3B2E]">
+                  🐟 Live Fishes, Shrimps, Snails &amp; Plants Terms
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowLiveTerms((v) => !v)}
+                  className="text-[11px] font-extrabold text-[#0D5C46] underline"
+                >
+                  {showLiveTerms ? 'Hide Terms' : 'Read Full Terms'}
+                </button>
+              </div>
+
+              {showLiveTerms && (
+                <div className="max-h-40 overflow-y-auto whitespace-pre-line rounded-xl border border-[#E5ECE8] bg-white p-2.5 text-[11px] leading-relaxed text-[#355246]">
+                  {settings.checkout_live_terms_text ||
+                    'Record 1 continuous unboxing video within 2h for fishes/shrimps/snails or 12h for live plants. Drip-acclimate fauna gently before release.'}
+                </div>
+              )}
+
+              <label className="flex cursor-pointer items-start gap-2 text-[11px] leading-relaxed text-[#2E4A3E]">
+                <input
+                  type="checkbox"
+                  checked={agreedTerms}
+                  onChange={(e) => setAgreedTerms(e.target.checked)}
+                  className="mt-0.5 accent-[#0D5C46]"
+                />
+                <span>
+                  I accept the <strong>Live Fishes, Shrimps, Snails &amp; Plants Terms</strong> &amp; give explicit{' '}
+                  <Link to="/policy?tab=dpdp" className="font-bold text-[#0D5C46] underline">
+                    DPDP Act 2023
+                  </Link>{' '}
+                  consent to process my order details.
+                </span>
+              </label>
             </div>
 
             <button

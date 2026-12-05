@@ -131,6 +131,28 @@ db.exec(`
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE TABLE IF NOT EXISTS email_codes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL,
+    code TEXT NOT NULL,
+    discount_percent REAL DEFAULT 5,
+    expires_at INTEGER NOT NULL,
+    verified INTEGER DEFAULT 0,
+    used INTEGER DEFAULT 0,
+    attempts INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS dpdp_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    phone TEXT DEFAULT '',
+    email TEXT DEFAULT '',
+    request_type TEXT NOT NULL,
+    status TEXT DEFAULT 'OPEN',
+    details TEXT DEFAULT '',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
 `);
 
 export { rootDir, uploadsDir };
@@ -189,4 +211,16 @@ if (!ordCols.includes('split_payments')) {
 }
 if (!ordCols.includes('customer_email')) {
   db.exec("ALTER TABLE orders ADD COLUMN customer_email TEXT DEFAULT ''");
+}
+if (!ordCols.includes('email_verified')) {
+  db.exec('ALTER TABLE orders ADD COLUMN email_verified INTEGER DEFAULT 0');
+}
+if (!ordCols.includes('email_discount_amount')) {
+  db.exec('ALTER TABLE orders ADD COLUMN email_discount_amount REAL DEFAULT 0');
+}
+if (!ordCols.includes('dpdp_consent')) {
+  db.exec('ALTER TABLE orders ADD COLUMN dpdp_consent INTEGER DEFAULT 1');
+}
+if (!ordCols.includes('live_terms_accepted')) {
+  db.exec('ALTER TABLE orders ADD COLUMN live_terms_accepted INTEGER DEFAULT 1');
 }

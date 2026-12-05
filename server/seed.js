@@ -47,6 +47,20 @@ export function ensureSeedData() {
     vip_bonus_threshold: '1500',
     vip_bonus_name: 'Priority Insulated Packing + Bonus Floater',
     gift_wrap_fee: '99',
+    email_discount_enabled: 'true',
+    email_discount_percent: '5',
+    email_provider: 'free_screen',
+    brevo_api_key: '',
+    resend_api_key: '',
+    email_sender_from: 'hello@moonstaraqua.in',
+    checkout_live_terms_title: 'Live Fishes, Shrimps, Snails & Aquatic Plants — Terms & Conditions',
+    checkout_live_terms_text:
+      '1. Unboxing Proof Window: Record 1 continuous unedited unboxing video from opening the sealed outer shipping label. Submit on WhatsApp (9619001470) within 2 hours of delivery for Live Fishes, Shrimps & Snails, and within 12 hours for Aquatic Plants.\n' +
+      '2. Temperature Float & Drip Acclimation: All live fish, dwarf shrimps & snails require slow drip acclimation and dechlorinated cycled tank water. Claims do not cover post-release losses, incompatible tankmates, or uncycled water parameters.\n' +
+      '3. Dispatch & Transit Cover: Live fauna ships Mon–Wed via Air/Porter to avoid Sunday courier delays. Verified DOA losses qualify for store credit/replacement of the lost livestock value (excluding courier charges).\n' +
+      '4. Natural Variance & Prepaid Terms: Natural shade/size variations occur in live flora & fauna. Orders cannot be cancelled once packed.',
+    dpdp_grievance_text:
+      'Under India DPDPA 2023, MoonStar Cart Aqua collects your Name, Mobile Number, Email & Delivery Address solely to fulfill your order, issue live WhatsApp updates & preserve order history. Zero third-party data selling. Contact Data Officer: 9619001470 / hello@moonstaraqua.in (Angel Aquarium, Ashokvan, Dahisar East, Mumbai - 400068).',
   };
 
   const insertSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');

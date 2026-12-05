@@ -26,6 +26,12 @@ Full-stack e-commerce storefront & Direct WhatsApp billing platform for **MoonSt
   - Checkout immediately opens WhatsApp DM from the customer to `9619001470` carrying full **Itemized Bill, Name, Mobile Number, Delivery Method & Address**, with manual owner UPI ID collection directly on WhatsApp
   - Archived **Direct UPI QR / UPI Intent / Split Pay (> ₹2,000) / UTR** components preserved in [`beyond-whatsapp-payments/`](./beyond-whatsapp-payments/) for effortless future reactivation
   - Shareable `/order-status/<code>` summary page & Mobile OTP option (configurable in Admin)
+  - **Verified Email Discount (Extra 5% OFF)**: supports Free Instant Screen Code, **Brevo** (300/day free), or **Resend** (100/day free)
+  - **Live Fishes, Shrimps, Snails & Plants Checkout Terms**: customizable directly from `/admin`
+- **India DPDP Act 2023 Compliance & Cybersecurity**:
+  - Explicit DPDP 2023 checkout consent + interactive Data Access & Erasure tool on [`/policy?tab=dpdp`](./src/pages/PolicyPage.jsx)
+  - Parameterized SQLite queries, HTTP security headers, API sliding-window rate limiters, `/api/health`, and 24x7 Telegram monitor ([`scripts/monitor-24x7.mjs`](./scripts/monitor-24x7.mjs))
+  - Pilot hosting, Cloudflare Tunnel setup, capacity & cyber guide: [`PILOT-HOSTING-SECURITY-GUIDE.md`](./PILOT-HOSTING-SECURITY-GUIDE.md)
 - **Indian Customer UX & Rewards**:
   - 3-Tier **"Unlock Free Gifts & Shipping"** progress bar + 1-click cross-sells + Gift Wrap (`+₹99`)
   - 6-digit Indian PIN code delivery estimator & 3-Step Live-Arrival Guarantee

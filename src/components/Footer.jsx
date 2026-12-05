@@ -63,6 +63,9 @@ export default function Footer() {
           <div className="flex flex-wrap gap-1.5 pt-2 text-[10px] font-bold text-[#A7F3D0]">
             <span className="rounded-md bg-white/10 px-2 py-0.5">WhatsApp Bill DM</span>
             <span className="rounded-md bg-white/10 px-2 py-0.5">Owner UPI on Chat</span>
+            <Link to="/policy?tab=dpdp" className="rounded-md bg-emerald-500/20 px-2 py-0.5 hover:bg-emerald-500/35">
+              🛡️ DPDP 2023 Compliant
+            </Link>
           </div>
         </div>
 
@@ -85,8 +88,13 @@ export default function Footer() {
               </Link>
             </li>
             <li>
-              <Link to="/policy?tab=privacy" className="hover:text-white">
-                Privacy Policy
+              <Link to="/policy?tab=livestock" className="hover:text-white">
+                Live Fish, Shrimp &amp; Plant Terms
+              </Link>
+            </li>
+            <li>
+              <Link to="/policy?tab=dpdp" className="hover:text-white">
+                DPDP 2023 Privacy &amp; Data Rights
               </Link>
             </li>
             <li>

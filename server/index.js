@@ -12,8 +12,61 @@ ensureSeedData();
 const app = express();
 const PORT = Number(process.env.PORT || 4000);
 
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+  next();
+});
+
+// Lightweight in-memory sliding-window rate limiter against flood / brute-force attacks
+const rateBuckets = new Map();
+function createRateLimiter({ windowMs, max, message }) {
+  return (req, res, next) => {
+    const rawIp = String(req.headers['cf-connecting-ip'] || req.ip || 'unknown');
+    const key = `${req.baseUrl || req.path}:${rawIp}`;
+    const now = Date.now();
+    let entry = rateBuckets.get(key);
+    if (!entry || now > entry.resetAt) {
+      entry = { count: 0, resetAt: now + windowMs };
+    }
+    entry.count += 1;
+    rateBuckets.set(key, entry);
+    if (rateBuckets.size > 5000) {
+      for (const [k, v] of rateBuckets.entries()) {
+        if (now > v.resetAt) rateBuckets.delete(k);
+      }
+    }
+    if (entry.count > max) {
+      return res.status(429).json({ error: message || 'Too many requests. Please slow down.' });
+    }
+    next();
+  };
+}
+
+const apiGeneralLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 240 });
+const checkoutLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 25,
+  message: 'Too many order attempts from this connection. Please wait a few minutes.',
+});
+const verificationLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 12,
+  message: 'Too many verification code requests. Please wait a few minutes.',
+});
+const adminLoginLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  message: 'Too many admin PIN attempts. Please wait 15 minutes.',
+});
+
 app.use(cors());
-app.use(express.json({ limit: '5mb' }));
+app.use(express.json({ limit: '2mb' }));
+app.use('/api', apiGeneralLimiter);
 app.use('/uploads', express.static(uploadsDir));
 app.use('/images', express.static(path.join(rootDir, 'public', 'images')));
 app.use('/media', express.static(path.join(rootDir, 'public', 'media')));
@@ -48,7 +101,16 @@ function getSettingsObj() {
 
 function getPublicSettings() {
   const s = getSettingsObj();
-  const { admin_pin, fast2sms_api_key, otp_webhook_url, telegram_bot_token, telegram_chat_id, ...safe } = s;
+  const {
+    admin_pin,
+    fast2sms_api_key,
+    otp_webhook_url,
+    telegram_bot_token,
+    telegram_chat_id,
+    brevo_api_key,
+    resend_api_key,
+    ...safe
+  } = s;
   return safe;
 }
 
@@ -295,7 +357,7 @@ app.get('/api/products/:id', (req, res) => {
 });
 
 // Create order
-app.post('/api/orders', (req, res) => {
+app.post('/api/orders', checkoutLimiter, (req, res) => {
   const {
     customer_name,
     customer_phone,
@@ -306,9 +368,11 @@ app.post('/api/orders', (req, res) => {
     pincode = '',
     instructions = '',
     items = [],
-    payment_method = 'UPI_WHATSAPP',
+    payment_method = 'WHATSAPP_BILL',
     gift_wrap = false,
     shipping_method = 'PAN_INDIA_AIR',
+    dpdp_consent = true,
+    live_terms_accepted = true,
   } = req.body || {};
 
   if (payment_method === 'COD') {
@@ -361,7 +425,25 @@ app.post('/api/orders', (req, res) => {
       ? 0
       : deliveryFeeBase;
   const giftWrapFee = gift_wrap ? Number(settings.gift_wrap_fee || 99) : 0;
-  const grandTotal = itemTotal + deliveryCharge + giftWrapFee;
+
+  // Check verified email discount eligibility (server-verified in email_codes)
+  const cleanEmail = String(customer_email || '').trim().toLowerCase();
+  let emailVerified = 0;
+  let emailDiscountAmount = 0;
+  if (cleanEmail && String(settings.email_discount_enabled || 'true') === 'true') {
+    const validEmail = db
+      .prepare(
+        'SELECT * FROM email_codes WHERE LOWER(email) = ? AND verified = 1 AND expires_at > ? ORDER BY id DESC LIMIT 1'
+      )
+      .get(cleanEmail, Date.now() - 24 * 60 * 60 * 1000);
+    if (validEmail) {
+      emailVerified = 1;
+      const pct = Math.min(30, Math.max(0, Number(validEmail.discount_percent || settings.email_discount_percent || 5)));
+      emailDiscountAmount = Math.round((itemTotal * pct) / 100);
+    }
+  }
+
+  const grandTotal = Math.max(0, itemTotal - emailDiscountAmount) + deliveryCharge + giftWrapFee;
 
   const freeGiftMin = Number(settings.free_gift_threshold || 600);
   const vipBonusMin = Number(settings.vip_bonus_threshold || 1500);
@@ -389,14 +471,15 @@ app.post('/api/orders', (req, res) => {
       address_line, city, state, pincode, instructions,
       items, item_total, delivery_charge, grand_total,
       payment_method, payment_status, order_status, wa_verified, split_payments,
-      free_gift_included, gift_wrap, gift_wrap_fee, shipping_method
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'UNPAID', 'PLACED', ?, '[]', ?, ?, ?, ?)
+      free_gift_included, gift_wrap, gift_wrap_fee, shipping_method,
+      email_verified, email_discount_amount, dpdp_consent, live_terms_accepted
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'UNPAID', 'PLACED', ?, '[]', ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     orderNumber,
     shortCode,
     customer_name.trim(),
     customer_phone.trim(),
-    String(customer_email || '').trim(),
+    cleanEmail,
     address_line.trim(),
     String(city).trim(),
     String(state).trim(),
@@ -411,7 +494,11 @@ app.post('/api/orders', (req, res) => {
     freeGiftStr,
     gift_wrap ? 1 : 0,
     giftWrapFee,
-    shipping_method
+    shipping_method,
+    emailVerified,
+    emailDiscountAmount,
+    dpdp_consent ? 1 : 0,
+    live_terms_accepted ? 1 : 0
   );
 
   // Upsert customer CRM profile with contact details, address, order count & total amount
@@ -487,6 +574,28 @@ app.post('/api/orders', (req, res) => {
   }
 
   res.status(201).json(created);
+});
+
+// Lookup order by short_code or order_number
+app.get('/api/health', (_req, res) => {
+  try {
+    const productsCount = db.prepare('SELECT COUNT(*) as cnt FROM products').get().cnt;
+    const ordersCount = db.prepare('SELECT COUNT(*) as cnt FROM orders').get().cnt;
+    const memMb = Math.round(process.memoryUsage().rss / (1024 * 1024));
+    res.json({
+      ok: true,
+      status: 'UP',
+      service: 'MoonStar Cart Aqua',
+      uptimeSeconds: Math.round(process.uptime()),
+      memoryMb: memMb,
+      dbConnected: true,
+      productsCount,
+      ordersCount,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, status: 'DOWN', error: err.message });
+  }
 });
 
 // Lookup order by short_code or order_number
@@ -576,9 +685,174 @@ app.post('/api/orders/:code/submit-utr', (req, res) => {
   res.json(updated);
 });
 
+// =========================================================
+// FREE EMAIL VERIFICATION DISCOUNT (Brevo / Resend / Screen) & INDIA DPDPA 2023
+// =========================================================
+app.post('/api/email-discount/send', verificationLimiter, async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'Please enter a valid email address.' });
+  }
+
+  const settings = getSettingsObj();
+  if (String(settings.email_discount_enabled || 'true') !== 'true') {
+    return res.status(400).json({ error: 'Email verification discount is currently disabled.' });
+  }
+
+  const pct = Math.min(30, Math.max(1, Number(settings.email_discount_percent || 5)));
+  const code = String(crypto.randomInt(100000, 1000000));
+  const expiresAt = Date.now() + 10 * 60 * 1000;
+  db.prepare('INSERT INTO email_codes (email, code, discount_percent, expires_at) VALUES (?, ?, ?, ?)').run(
+    email,
+    code,
+    pct,
+    expiresAt
+  );
+
+  const storeName = settings.store_name || 'MoonStar Cart Aqua';
+  const provider = settings.email_provider || 'free_screen';
+  const senderFrom = settings.email_sender_from || 'hello@moonstaraqua.in';
+  const subject = `Your ${pct}% OFF Code (${code}) — ${storeName}`;
+  const textBody = `Hi! Your ${storeName} Email Verification Code is ${code}. Verify this code at checkout to unlock ${pct}% OFF your live aquatic plants order!`;
+
+  if (provider === 'brevo' && settings.brevo_api_key) {
+    try {
+      const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'api-key': settings.brevo_api_key.trim(),
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          sender: { name: storeName, email: senderFrom },
+          to: [{ email }],
+          subject,
+          textContent: textBody,
+        }),
+      });
+      if (!r.ok) {
+        const err = await r.text();
+        return res.status(502).json({ error: `Brevo email error: ${err}` });
+      }
+      return res.json({ ok: true, provider: 'brevo', discountPercent: pct });
+    } catch (e) {
+      return res.status(502).json({ error: `Brevo unreachable: ${e.message}` });
+    }
+  }
+
+  if (provider === 'resend' && settings.resend_api_key) {
+    try {
+      const r = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${settings.resend_api_key.trim()}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: `${storeName} <${senderFrom}>`,
+          to: [email],
+          subject,
+          text: textBody,
+        }),
+      });
+      if (!r.ok) {
+        const err = await r.text();
+        return res.status(502).json({ error: `Resend email error: ${err}` });
+      }
+      return res.json({ ok: true, provider: 'resend', discountPercent: pct });
+    } catch (e) {
+      return res.status(502).json({ error: `Resend unreachable: ${e.message}` });
+    }
+  }
+
+  if (String(settings.telegram_notify_otp || 'true') === 'true') {
+    sendTelegramMessage(
+      `📧 <b>Email Discount OTP</b>\n<b>Email:</b> ${escapeHtml(email)}\n<b>Code:</b> <code>${code}</code> (${pct}% OFF)`,
+      settings
+    ).catch(() => {});
+  }
+
+  res.json({ ok: true, provider: 'free_screen', discountPercent: pct, dev_code: code });
+});
+
+app.post('/api/email-discount/verify', verificationLimiter, (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const code = String(req.body?.code || '').trim();
+  if (!email || !code) {
+    return res.status(400).json({ error: 'Email and 6-digit code are required.' });
+  }
+  const row = db
+    .prepare('SELECT * FROM email_codes WHERE LOWER(email) = ? ORDER BY id DESC LIMIT 1')
+    .get(email);
+  if (!row) return res.status(400).json({ error: 'Request an email verification code first.' });
+  if (Date.now() > Number(row.expires_at)) {
+    return res.status(400).json({ error: 'Verification code expired. Please request a fresh code.' });
+  }
+  if (row.attempts >= 5) {
+    return res.status(429).json({ error: 'Too many failed attempts. Please request a fresh code.' });
+  }
+  if (row.code !== code) {
+    db.prepare('UPDATE email_codes SET attempts = attempts + 1 WHERE id = ?').run(row.id);
+    return res.status(400).json({ error: 'Incorrect verification code.' });
+  }
+  db.prepare('UPDATE email_codes SET verified = 1 WHERE id = ?').run(row.id);
+  res.json({
+    ok: true,
+    verified: true,
+    email,
+    discountPercent: Number(row.discount_percent || 5),
+  });
+});
+
+app.post('/api/dpdp/request', verificationLimiter, (req, res) => {
+  const phone = String(req.body?.phone || '').replace(/\D/g, '').slice(-10);
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const requestType = String(req.body?.request_type || 'ACCESS').toUpperCase();
+  const details = String(req.body?.details || '').trim();
+  if (!phone && !email) {
+    return res.status(400).json({ error: 'Enter your mobile number or email to look up or submit a DPDP request.' });
+  }
+
+  db.prepare('INSERT INTO dpdp_requests (phone, email, request_type, status, details) VALUES (?, ?, ?, ?, ?)').run(
+    phone,
+    email,
+    requestType,
+    requestType === 'ACCESS' ? 'COMPLETED' : 'OPEN',
+    details
+  );
+
+  const settings = getSettingsObj();
+  if (requestType !== 'ACCESS') {
+    sendTelegramMessage(
+      `🛡️ <b>DPDP 2023 ${escapeHtml(requestType)} Request</b>\n<b>Phone:</b> ${escapeHtml(phone || '-')}\n<b>Email:</b> ${escapeHtml(email || '-')}\n<b>Details:</b> ${escapeHtml(details || 'None')}`,
+      settings
+    ).catch(() => {});
+  }
+
+  const matchedCustomer = phone
+    ? db
+        .prepare('SELECT name, phone, email, address_line, city, state, pincode, total_orders, total_spent FROM customers WHERE phone = ?')
+        .get(phone)
+    : db
+        .prepare('SELECT name, phone, email, address_line, city, state, pincode, total_orders, total_spent FROM customers WHERE LOWER(email) = ?')
+        .get(email);
+
+  res.json({
+    ok: true,
+    request_type: requestType,
+    customer_data: matchedCustomer || null,
+    message:
+      requestType === 'ACCESS'
+        ? matchedCustomer
+          ? 'Your stored personal data summary was retrieved below.'
+          : 'No stored customer profile found matching that mobile/email.'
+        : 'Your DPDPA 2023 erasure/correction request has been logged for priority processing by our Data Officer.',
+  });
+});
+
 // --- ADMIN ROUTES ---
 
-app.post('/api/admin/login', (req, res) => {
+app.post('/api/admin/login', adminLoginLimiter, (req, res) => {
   const pin = String(req.body?.pin || '');
   const currentPin = getSettingsObj().admin_pin || 'lotus123';
   if (pin !== currentPin) {

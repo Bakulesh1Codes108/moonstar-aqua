@@ -1661,6 +1661,147 @@ export default function AdminPage() {
             </div>
           </div>
 
+          {/* Free Email Discount Verification Settings */}
+          <div className="rounded-2xl border border-[#CBE0D5] bg-[#F4FAF7] p-4 space-y-3">
+            <h3 className="text-sm font-extrabold text-[#0B3B2E]">
+              Free Email Verification Discount (Brevo / Resend / Free Mode)
+            </h3>
+            <p className="text-[11px] text-[#436053]">
+              Reward customers with an extra discount when they verify their email. Use <strong>Free Screen Mode</strong> (₹0) or plug in a free{' '}
+              <strong>Brevo</strong> (300 emails/day free) or <strong>Resend</strong> (100 emails/day free) key.
+            </p>
+
+            <label className="flex items-center gap-2 text-xs font-bold text-[#0B3B2E]">
+              <input
+                type="checkbox"
+                checked={String(adminSettings.email_discount_enabled || 'true') === 'true'}
+                onChange={(e) =>
+                  setAdminSettings({ ...adminSettings, email_discount_enabled: e.target.checked ? 'true' : 'false' })
+                }
+                className="accent-[#0D5C46]"
+              />
+              Enable Email Verification Discount at Checkout
+            </label>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">Discount (%)</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="30"
+                  value={adminSettings.email_discount_percent || '5'}
+                  onChange={(e) =>
+                    setAdminSettings({ ...adminSettings, email_discount_percent: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-[#D4E2DA] bg-white px-3 py-2 text-sm font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">Free Email Provider</label>
+                <select
+                  value={adminSettings.email_provider || 'free_screen'}
+                  onChange={(e) =>
+                    setAdminSettings({ ...adminSettings, email_provider: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-[#D4E2DA] bg-white px-3 py-2 text-xs font-bold"
+                >
+                  <option value="free_screen">Free Instant Code (₹0, no API key)</option>
+                  <option value="brevo">Brevo Free API (300 emails/day Free)</option>
+                  <option value="resend">Resend Free API (100 emails/day Free)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">Sender Email</label>
+                <input
+                  type="email"
+                  value={adminSettings.email_sender_from || ''}
+                  onChange={(e) =>
+                    setAdminSettings({ ...adminSettings, email_sender_from: e.target.value })
+                  }
+                  placeholder="hello@moonstaraqua.in"
+                  className="w-full rounded-xl border border-[#D4E2DA] bg-white px-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+
+            {adminSettings.email_provider === 'brevo' && (
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">Brevo API v3 Key</label>
+                <input
+                  type="password"
+                  value={adminSettings.brevo_api_key || ''}
+                  onChange={(e) =>
+                    setAdminSettings({ ...adminSettings, brevo_api_key: e.target.value })
+                  }
+                  placeholder="xkeysib-..."
+                  className="w-full rounded-xl border border-[#D4E2DA] bg-white px-3 py-2 text-xs"
+                />
+              </div>
+            )}
+
+            {adminSettings.email_provider === 'resend' && (
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#355246]">Resend API Key</label>
+                <input
+                  type="password"
+                  value={adminSettings.resend_api_key || ''}
+                  onChange={(e) =>
+                    setAdminSettings({ ...adminSettings, resend_api_key: e.target.value })
+                  }
+                  placeholder="re_..."
+                  className="w-full rounded-xl border border-[#D4E2DA] bg-white px-3 py-2 text-xs"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Customizable Checkout Livestock Terms & DPDP 2023 Notice */}
+          <div className="rounded-2xl border border-[#DCE7E1] bg-[#FAFDFB] p-4 space-y-3">
+            <h3 className="text-sm font-extrabold text-[#0B3B2E]">
+              Live Fishes, Shrimps, Snails &amp; Plants Terms + DPDP 2023 Notice
+            </h3>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#355246]">Terms Section Title</label>
+              <input
+                type="text"
+                value={adminSettings.checkout_live_terms_title || ''}
+                onChange={(e) =>
+                  setAdminSettings({ ...adminSettings, checkout_live_terms_title: e.target.value })
+                }
+                className="w-full rounded-xl border border-[#D4E2DA] bg-white px-3.5 py-2 text-xs font-bold"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#355246]">
+                Terms &amp; Conditions Text (Editable anytime — shown at Checkout &amp; Policies)
+              </label>
+              <textarea
+                rows={5}
+                value={adminSettings.checkout_live_terms_text || ''}
+                onChange={(e) =>
+                  setAdminSettings({ ...adminSettings, checkout_live_terms_text: e.target.value })
+                }
+                className="w-full rounded-xl border border-[#D4E2DA] bg-white px-3.5 py-2 text-xs leading-relaxed"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[#355246]">
+                India DPDP Act 2023 Data Officer &amp; Compliance Notice
+              </label>
+              <textarea
+                rows={2}
+                value={adminSettings.dpdp_grievance_text || ''}
+                onChange={(e) =>
+                  setAdminSettings({ ...adminSettings, dpdp_grievance_text: e.target.value })
+                }
+                className="w-full rounded-xl border border-[#D4E2DA] bg-white px-3.5 py-2 text-xs leading-relaxed"
+              />
+            </div>
+          </div>
+
           <button
             type="submit"
             className="inline-flex items-center gap-2 rounded-xl bg-[#0B3B2E] px-6 py-3 text-sm font-extrabold text-white hover:bg-[#0F513E]"
