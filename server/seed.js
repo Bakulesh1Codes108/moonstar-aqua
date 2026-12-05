@@ -26,7 +26,7 @@ export function ensureSeedData() {
     cod_enabled: 'false',
     admin_pin: 'lotus123',
     hero_image: '/media/aquascape-poster.jpg',
-    otp_required_checkout: 'true',
+    otp_required_checkout: 'false',
     otp_provider: 'free_screen',
     fast2sms_api_key: '',
     otp_webhook_url: '',
@@ -61,6 +61,7 @@ export function ensureSeedData() {
   db.prepare("UPDATE settings SET value = 'moonstaraqua@upi' WHERE key = 'upi_id' AND value = 'lotusaquascapers@upi'").run();
   db.prepare("UPDATE settings SET value = 'Moonstar Aqua' WHERE key = 'upi_name' AND value = 'The Lotus Aquascapers Aquarium'").run();
   db.prepare("UPDATE settings SET value = 'false' WHERE key = 'cod_enabled'").run();
+  db.prepare("UPDATE settings SET value = 'false' WHERE key = 'otp_required_checkout'").run();
   db.prepare(
     "UPDATE settings SET value = 'Angel Aquarium, near Maruti Nagar, Ashokvan, Dahisar East, Mumbai - 400068' WHERE key = 'address' AND (value LIKE 'Moonstar Aqua Nursery%' OR value LIKE '%Kochi%' OR value LIKE '%Lotus Aquascapers%' OR value = 'Mumbai, Maharashtra 400001')"
   ).run();

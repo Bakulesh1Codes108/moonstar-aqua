@@ -323,7 +323,7 @@ export default function ProductDetailPage() {
               </div>
               <div className="flex items-center gap-2 rounded-xl border border-[#E5EDE8] p-3">
                 <Sparkles className="h-4 w-4 text-[#D97706]" />
-                <span>Pay online via UPI or WhatsApp</span>
+                <span>Send bill DM directly to 9619001470</span>
               </div>
             </div>
           </div>
@@ -420,10 +420,10 @@ export default function ProductDetailPage() {
         </div>
         <div className="trust-stamp rounded-2xl p-3.5 text-center">
           <p className="text-[10px] font-black uppercase tracking-widest text-[#0D5C46]">
-            ⚡ Direct Verified Pay
+            ⚡ Direct WhatsApp Bill
           </p>
-          <p className="mt-1 text-xs font-extrabold text-[#0B3B2E]">Zero Gateway Surcharge</p>
-          <p className="mt-0.5 text-[10px] text-[#587266]">Instant WhatsApp receipt + UTR tracking</p>
+          <p className="mt-1 text-xs font-extrabold text-[#0B3B2E]">No Payment Gateway Fee</p>
+          <p className="mt-0.5 text-[10px] text-[#587266]">Owner shares UPI ID directly on 9619001470</p>
         </div>
       </section>
 

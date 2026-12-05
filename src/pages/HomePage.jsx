@@ -40,8 +40,8 @@ const HOMEPAGE_FAQS = [
     a: 'We offer a 100% Live-Arrival Guarantee: record 1 continuous unboxing video and send it on WhatsApp (9619001470) within 12 hours of delivery for a free replacement or store credit.',
   },
   {
-    q: 'Why can I split UPI payments above ₹2,000?',
-    a: 'Some banks and UPI apps cap single transactions for new accounts or wallets above ₹2,000. Our UPI Split Pay lets you pay comfortably in smaller parts with separate UTR tracking.',
+    q: 'How do I make payment after checking out?',
+    a: 'When you complete checkout, your full itemized bill, name, phone number & address are DMed directly to our WhatsApp desk (9619001470). Once we confirm fresh stock, we share our personal UPI ID right inside your WhatsApp chat.',
   },
 ];
 
@@ -213,7 +213,7 @@ export default function HomePage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 shrink-0 text-[#7EE2B8]" />
-                  <span>Direct UPI &amp; WhatsApp</span>
+                  <span>Direct WhatsApp Billing</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-base">🪷</span>

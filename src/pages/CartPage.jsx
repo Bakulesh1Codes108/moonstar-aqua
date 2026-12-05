@@ -9,9 +9,7 @@ import {
   MapPin,
   FileText,
   ShieldCheck,
-  BadgeCheck,
   MessageCircle,
-  QrCode,
   ArrowRight,
   ShoppingBag,
   CheckCircle2,
@@ -19,7 +17,12 @@ import {
 import { useStore } from '../context/StoreContext';
 import OtpVerifyModal from '../components/OtpVerifyModal';
 import ProductMedia from '../components/ProductMedia';
-import { buildWhatsAppLink, discountPercent, formatINR } from '../utils/whatsapp';
+import {
+  buildCustomerOrderWhatsAppText,
+  buildWhatsAppLink,
+  discountPercent,
+  formatINR,
+} from '../utils/whatsapp';
 
 const ADDRESS_KEY = 'lotus_aquascapers_saved_address_v1';
 const VERIFIED_PHONE_KEY = 'lotus_verified_phone_v1';
@@ -70,14 +73,13 @@ export default function CartPage() {
   });
 
   const [instructions, setInstructions] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('UPI_WHATSAPP');
   const [shippingMethod, setShippingMethod] = useState('PAN_INDIA_AIR');
   const [giftWrap, setGiftWrap] = useState(false);
   const [otpModalOpen, setOtpModalOpen] = useState(false);
   const [pendingSubmitAfterOtp, setPendingSubmitAfterOtp] = useState(false);
   const [verifiedPhone, setVerifiedPhone] = useState(() => localStorage.getItem(VERIFIED_PHONE_KEY) || '');
 
-  const otpRequired = String(settings.otp_required_checkout || 'true') === 'true';
+  const otpRequired = String(settings.otp_required_checkout || 'false') === 'true';
   const freeAbove = Number(settings.free_delivery_above || 999);
   const freeGiftMin = Number(settings.free_gift_threshold || 600);
   const freeGiftName = settings.free_gift_name || 'Free Live Aquatic Plant Cutting';
@@ -119,7 +121,7 @@ export default function CartPage() {
         body: JSON.stringify({
           ...address,
           instructions,
-          payment_method: paymentMethod,
+          payment_method: 'WHATSAPP_BILL',
           shipping_method: shippingMethod,
           gift_wrap: giftWrap,
           items: cart.map((i) => ({ productId: i.productId, qty: i.qty })),
@@ -133,7 +135,10 @@ export default function CartPage() {
       }
       rememberOrderCode(data.short_code);
       clearCart();
-      showToast(`Order #${data.order_number} placed!`);
+      const billText = buildCustomerOrderWhatsAppText(data, settings, window.location.origin);
+      const dmUrl = buildWhatsAppLink(settings.whatsapp_number || '919619001470', billText);
+      window.open(dmUrl, '_blank', 'noopener,noreferrer');
+      showToast(`Order #${data.order_number} ready! Sending bill to 9619001470 on WhatsApp.`);
       navigate(`/order-status/${data.short_code}?fresh=1`);
     } catch {
       showToast('Network error while placing order', 'error');
@@ -203,7 +208,7 @@ export default function CartPage() {
         <div>
           <h1 className="font-display text-2xl font-bold text-[#0B3B2E]">Cart &amp; Checkout</h1>
           <p className="text-xs font-medium text-[#5A7569]">
-            Instant order confirmation • Direct UPI &amp; WhatsApp Receipt
+            Checkout items &amp; send your bill directly to 9619001470 on WhatsApp
           </p>
         </div>
       </div>
@@ -556,64 +561,19 @@ export default function CartPage() {
             </div>
 
             <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#0D5C46] pt-1">
-              2. Payment Method
+              2. Direct WhatsApp Billing
             </p>
 
-            <div className="space-y-2.5">
-              <label
-                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${
-                  paymentMethod === 'UPI_WHATSAPP'
-                    ? 'border-[#0D5C46] bg-[#EFF7F3]'
-                    : 'border-[#DCE7E1] hover:bg-[#FAFDFB]'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  checked={paymentMethod === 'UPI_WHATSAPP'}
-                  onChange={() => setPaymentMethod('UPI_WHATSAPP')}
-                  className="mt-1 accent-[#0D5C46]"
-                />
-                <div className="flex-1">
-                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#0B3B2E]">
-                    <QrCode className="h-4 w-4 text-[#0D5C46]" />
-                    Pay Online via UPI Link / QR + WhatsApp
-                  </div>
-                  <p className="mt-1 text-[11px] text-[#587266]">
-                    Creates your order link immediately with scannable UPI QR, GPay/PhonePe button &amp; WhatsApp receipt.
-                  </p>
-                </div>
-              </label>
-
-              <label
-                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${
-                  paymentMethod === 'WHATSAPP_ONLY'
-                    ? 'border-[#0D5C46] bg-[#EFF7F3]'
-                    : 'border-[#DCE7E1] hover:bg-[#FAFDFB]'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  checked={paymentMethod === 'WHATSAPP_ONLY'}
-                  onChange={() => setPaymentMethod('WHATSAPP_ONLY')}
-                  className="mt-1 accent-[#0D5C46]"
-                />
-                <div className="flex-1">
-                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#0B3B2E]">
-                    <MessageCircle className="h-4 w-4 text-[#15803D]" />
-                    Send Order to WhatsApp &amp; Pay Later
-                  </div>
-                  <p className="mt-1 text-[11px] text-[#587266]">
-                    Confirm plant availability with the nursery on WhatsApp and pay anytime via your order link.
-                  </p>
-                </div>
-              </label>
-
-              <div className="rounded-xl border border-[#DCE7E1] bg-[#F6F9F7] px-3.5 py-2.5 text-[11px] leading-relaxed text-[#355246]">
-                <strong>Prepaid Only (No COD):</strong> Live aquatic plants rarely survive returned Cash-on-Delivery
-                parcels. Verify via WhatsApp and pay smoothly via zero-fee UPI QR.
+            <div className="rounded-2xl border border-[#86EFAC] bg-[#ECFDF5] p-3.5 space-y-1.5 text-xs">
+              <div className="flex items-center gap-2 font-extrabold text-[#0B3B2E]">
+                <MessageCircle className="h-4 w-4 text-[#16A34A]" />
+                <span>Send Bill DM to {settings.phone_number || '9619001470'}</span>
               </div>
+              <p className="text-[11px] leading-relaxed text-[#355246]">
+                When you tap below, your complete bill with <strong>name, mobile number, delivery address &amp; items</strong> opens
+                in WhatsApp from your number to <strong>{settings.phone_number || '9619001470'}</strong>. We will share our
+                personal UPI ID on WhatsApp to collect payment.
+              </p>
             </div>
 
             <div className="space-y-2 border-t border-[#EFF4F1] pt-4 text-sm">
@@ -657,9 +617,10 @@ export default function CartPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B3B2E] py-3.5 text-sm font-extrabold text-white shadow-md transition hover:bg-[#0F513E] disabled:opacity-60"
+              className="neu-btn-primary flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-extrabold text-white disabled:opacity-60"
             >
-              {submitting ? 'Placing Order...' : `Place Order • ${formatINR(finalGrandTotal)}`}
+              <MessageCircle className="h-4 w-4" />
+              {submitting ? 'Opening WhatsApp...' : `Send Bill to WhatsApp • ${formatINR(finalGrandTotal)}`}
               <ArrowRight className="h-4 w-4" />
             </button>
 

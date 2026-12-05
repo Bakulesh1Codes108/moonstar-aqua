@@ -61,10 +61,8 @@ export default function Footer() {
             </span>
           </p>
           <div className="flex flex-wrap gap-1.5 pt-2 text-[10px] font-bold text-[#A7F3D0]">
-            <span className="rounded-md bg-white/10 px-2 py-0.5">UPI</span>
-            <span className="rounded-md bg-white/10 px-2 py-0.5">GPay</span>
-            <span className="rounded-md bg-white/10 px-2 py-0.5">PhonePe</span>
-            <span className="rounded-md bg-white/10 px-2 py-0.5">Paytm</span>
+            <span className="rounded-md bg-white/10 px-2 py-0.5">WhatsApp Bill DM</span>
+            <span className="rounded-md bg-white/10 px-2 py-0.5">Owner UPI on Chat</span>
           </div>
         </div>
 
@@ -102,7 +100,7 @@ export default function Footer() {
       </div>
 
       <div className="border-t border-white/10 bg-[#071F18] px-4 py-4 text-center text-[11px] text-[#9BBBAE]">
-        © {new Date().getFullYear()} {storeName} • Direct UPI + WhatsApp Checkout Storefront
+        © {new Date().getFullYear()} {storeName} • Direct WhatsApp Bill Checkout (9619001470)
       </div>
     </footer>
   );

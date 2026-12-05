@@ -21,12 +21,11 @@ Full-stack e-commerce storefront & WhatsApp/Direct-UPI order platform for **MOON
 - **Store Location**: `Angel Aquarium, near Maruti Nagar, Ashokvan, Dahisar East, Mumbai - 400068`
 - **Customizable Store Headers & Pause Banner** (`Store & UPI Settings` in `/admin`):
   - Custom top announcement bar + toggleable `"Orders Are Paused"` operational header notice
-- **Prepaid Direct UPI + WhatsApp Checkout (No COD)**:
+- **Direct WhatsApp Bill Checkout (Owner Collects UPI in Chat — `9619001470`)**:
   - Delivery choice between **PAN-India Express Air** and **Mumbai Same-Day Delivery (Porter)**
-  - Mobile OTP Verification (Free Instant / WhatsApp-Assisted / Fast2SMS / Webhook)
-  - WhatsApp Human-Verify QR Gate (verify real buyers on WhatsApp before unlocking UPI QR)
-  - UPI Split Pay for orders above `₹2,000`
-  - Exact WhatsApp receipt format with shareable `/order-status/<code>` link
+  - Checkout immediately opens WhatsApp DM from the customer to `9619001470` carrying full **Itemized Bill, Name, Mobile Number, Delivery Method & Address**, with manual owner UPI ID collection directly on WhatsApp
+  - Archived **Direct UPI QR / UPI Intent / Split Pay (> ₹2,000) / UTR** components preserved in [`beyond-whatsapp-payments/`](./beyond-whatsapp-payments/) for effortless future reactivation
+  - Shareable `/order-status/<code>` summary page & Mobile OTP option (configurable in Admin)
 - **Indian Customer UX & Rewards**:
   - 3-Tier **"Unlock Free Gifts & Shipping"** progress bar + 1-click cross-sells + Gift Wrap (`+₹99`)
   - 6-digit Indian PIN code delivery estimator & 3-Step Live-Arrival Guarantee

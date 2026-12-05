@@ -46,9 +46,9 @@ export default function PolicyPage() {
               <strong>Estimated Delivery:</strong> 4–7 business days depending on destination pincode.
             </p>
             <p>
-              <strong>Payment Methods (Prepaid Only):</strong> Because live aquatic plants rarely survive returned
-              Cash-on-Delivery parcels, all orders are prepaid via our zero-fee Direct UPI Link / QR Code (GPay,
-              PhonePe, Paytm, BHIM) after WhatsApp stock verification.
+              <strong>Payment Methods (WhatsApp Bill &amp; Owner UPI Collection):</strong> Because live aquatic plants rarely survive returned
+              Cash-on-Delivery parcels, all orders are prepaid. After checkout, your complete itemized bill, name, phone number &amp; delivery
+              address are sent directly to our WhatsApp desk (<strong>{settings.phone_number || '9619001470'}</strong>), where we share our personal UPI ID directly in chat to complete payment.
             </p>
             <p>
               <strong>Live Arrival Guarantee (3-Step Claim):</strong> Record one continuous unboxing video within 12
