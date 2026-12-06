@@ -344,3 +344,6 @@ if (!custCols.includes('whatsapp_community_status')) {
 if (!custCols.includes('whatsapp_community_joined_at')) {
   db.exec("ALTER TABLE customers ADD COLUMN whatsapp_community_joined_at TEXT DEFAULT ''");
 }
+if (!custCols.includes('review_media_urls')) {
+  db.exec("ALTER TABLE customers ADD COLUMN review_media_urls TEXT DEFAULT '[]'");
+}

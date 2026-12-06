@@ -311,23 +311,29 @@ export default function AmazonReviewsSection({ productId = null, heading = 'Cust
   };
 
   const handleUploadReviewMedia = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []).slice(0, Math.max(0, 6 - revMedia.length));
+    if (files.length === 0) return;
     setUploadingMedia(true);
     try {
-      const fd = new FormData();
-      fd.append('file', file);
-      const res = await fetch('/api/reviews/upload', {
-        method: 'POST',
-        headers: { 'x-account-token': accountToken },
-        body: fd,
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        showToast(json.error || 'Upload failed', 'error');
-      } else {
-        setRevMedia((prev) => [...prev, json]);
-        showToast(`Attached customer ${json.type}!`);
+      const uploaded = [];
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append('file', file);
+        const res = await fetch('/api/reviews/upload', {
+          method: 'POST',
+          headers: { 'x-account-token': accountToken },
+          body: fd,
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          showToast(json.error || `Upload failed for ${file.name}`, 'error');
+        } else {
+          uploaded.push(json);
+        }
+      }
+      if (uploaded.length > 0) {
+        setRevMedia((prev) => [...prev, ...uploaded].slice(0, 6));
+        showToast(`Attached ${uploaded.length} customer photo/video file(s)!`);
       }
     } finally {
       setUploadingMedia(false);
@@ -553,10 +559,11 @@ export default function AmazonReviewsSection({ productId = null, heading = 'Cust
               <div className="flex flex-wrap items-center gap-2">
                 <label className="neu-btn inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#CBE0D5] px-3.5 py-2 text-xs font-bold text-[#0D5C46]">
                   <Upload className="h-3.5 w-3.5" />
-                  {uploadingMedia ? 'Uploading...' : 'Add Photo or Video'}
+                  {uploadingMedia ? 'Uploading...' : 'Add Customer Photos / Unboxing Videos'}
                   <input
                     type="file"
                     accept="image/*,video/*"
+                    multiple
                     onChange={handleUploadReviewMedia}
                     className="hidden"
                   />

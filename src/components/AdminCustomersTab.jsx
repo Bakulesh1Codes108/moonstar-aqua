@@ -526,6 +526,26 @@ export default function AdminCustomersTab({ customers, pin, storeName, onRefresh
                       placeholder="e.g., 5/5 Loved lotus tuber sprouting, shared unboxing video..."
                       className="w-full rounded-xl border border-[#D4E2DA] bg-[#FAFDFB] px-3 py-2"
                     />
+                    {Array.isArray(cust.review_media_urls) && cust.review_media_urls.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {cust.review_media_urls.map((m, idx) => (
+                          <a
+                            key={idx}
+                            href={m.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="h-12 w-12 overflow-hidden rounded-lg border border-[#D4E2DA] block"
+                            title="Open customer submitted photo/video"
+                          >
+                            {m.type === 'video' ? (
+                              <video src={m.url} muted className="h-full w-full object-cover" />
+                            ) : (
+                              <img src={m.url} alt="" className="h-full w-full object-cover" />
+                            )}
+                          </a>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
 

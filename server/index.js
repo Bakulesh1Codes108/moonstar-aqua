@@ -1482,6 +1482,7 @@ function hydrateCustomerProfile(cust) {
       : Number(cust.total_spent || 0);
   return {
     ...cust,
+    review_media_urls: JSON.parse(cust.review_media_urls || '[]'),
     total_orders: totalOrders,
     total_spent: totalSpent,
     past_orders: matchingOrders,
@@ -2051,6 +2052,29 @@ app.post('/api/reviews', verificationLimiter, requireVerifiedAccount, (req, res)
     );
 
   const created = db.prepare('SELECT * FROM site_reviews WHERE id = ?').get(Number(info.lastInsertRowid));
+
+  // Sync submitted customer comment & uploaded photos/videos into Customer CRM profile too
+  const acctPhone = String(acct.phone || '').replace(/\D/g, '').slice(-10);
+  const acctEmail = String(acct.email || '').trim().toLowerCase();
+  let crmTarget = acctPhone ? db.prepare('SELECT * FROM customers WHERE phone = ?').get(acctPhone) : null;
+  if (!crmTarget && acctEmail && !acctEmail.endsWith('.local')) {
+    crmTarget = db.prepare('SELECT * FROM customers WHERE LOWER(email) = ?').get(acctEmail);
+  }
+  if (!crmTarget && acctEmail) {
+    crmTarget = db.prepare('SELECT * FROM customers WHERE phone = ?').get(acctEmail);
+  }
+  if (crmTarget) {
+    const prevMedia = JSON.parse(crmTarget.review_media_urls || '[]');
+    const mergedMedia = [...cleanMedia, ...prevMedia].slice(0, 12);
+    const noteLine = `[${stars}★${title ? ` ${String(title).trim()}` : ''}] ${String(comment).trim()}`;
+    db.prepare('UPDATE customers SET review_note = ?, review_media_urls = ?, updated_at = ? WHERE id = ?').run(
+      noteLine,
+      JSON.stringify(mergedMedia),
+      new Date().toISOString(),
+      crmTarget.id
+    );
+  }
+
   res.status(201).json({ ...created, media_urls: JSON.parse(created.media_urls || '[]') });
 });
 
@@ -2072,20 +2096,62 @@ app.get('/api/admin/reviews-hub', checkAdminAuth, (_req, res) => {
   res.json({ reviews, accounts });
 });
 
+app.post('/api/admin/reviews', checkAdminAuth, (req, res) => {
+  const b = req.body || {};
+  const authorName = String(b.author_name || '').trim();
+  const comment = String(b.comment || '').trim();
+  if (!authorName || !comment) {
+    return res.status(400).json({ error: 'Customer name and review comment are required.' });
+  }
+  const stars = Math.min(5, Math.max(1, Math.round(Number(b.rating || 5))));
+  const cleanMedia = Array.isArray(b.media_urls)
+    ? b.media_urls
+        .filter((m) => m && m.url)
+        .slice(0, 10)
+        .map((m) => ({ url: String(m.url), type: m.type === 'video' ? 'video' : 'image' }))
+    : [];
+  const info = db
+    .prepare(`
+      INSERT INTO site_reviews (
+        product_id, author_name, author_email, auth_provider, rating,
+        title, comment, media_urls, helpful_count, verified_purchase, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1, 'APPROVED')
+    `)
+    .run(
+      b.product_id ? Number(b.product_id) : null,
+      authorName,
+      String(b.author_email || '').trim().toLowerCase(),
+      String(b.auth_provider || 'whatsapp'),
+      stars,
+      String(b.title || '').trim(),
+      comment,
+      JSON.stringify(cleanMedia)
+    );
+  const created = db.prepare('SELECT * FROM site_reviews WHERE id = ?').get(Number(info.lastInsertRowid));
+  res.status(201).json({ ...created, media_urls: JSON.parse(created.media_urls || '[]') });
+});
+
 app.put('/api/admin/reviews/:id', checkAdminAuth, (req, res) => {
   const id = Number(req.params.id);
   const existing = db.prepare('SELECT * FROM site_reviews WHERE id = ?').get(id);
   if (!existing) return res.status(404).json({ error: 'Review not found' });
   const b = req.body || {};
   const nextRating = b.rating !== undefined ? Math.min(5, Math.max(1, Number(b.rating))) : existing.rating;
+  const nextMedia = Array.isArray(b.media_urls)
+    ? b.media_urls
+        .filter((m) => m && m.url)
+        .slice(0, 10)
+        .map((m) => ({ url: String(m.url), type: m.type === 'video' ? 'video' : 'image' }))
+    : JSON.parse(existing.media_urls || '[]');
   db.prepare(`
     UPDATE site_reviews
-    SET rating = ?, title = ?, comment = ?, status = ?, verified_purchase = ?
+    SET rating = ?, title = ?, comment = ?, media_urls = ?, status = ?, verified_purchase = ?
     WHERE id = ?
   `).run(
     nextRating,
     b.title !== undefined ? String(b.title).trim() : existing.title,
     b.comment !== undefined ? String(b.comment).trim() : existing.comment,
+    JSON.stringify(nextMedia),
     b.status !== undefined ? String(b.status) : existing.status,
     b.verified_purchase !== undefined ? (b.verified_purchase ? 1 : 0) : existing.verified_purchase,
     id
