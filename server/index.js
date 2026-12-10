@@ -2709,13 +2709,33 @@ app.get('/api/catalog-feed.json', (req, res) => {
 });
 
 app.get('/robots.txt', (req, res) => {
-  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const baseUrl = getRequestBaseUrl(req);
   res.type('text/plain').send(
     [
       'User-agent: *',
       'Allow: /',
+      'Allow: /media/',
+      'Allow: /uploads/',
       'Disallow: /admin',
       'Disallow: /api/admin',
+      '',
+      'User-agent: Twitterbot',
+      'Allow: /',
+      'Allow: /media/',
+      'Allow: /uploads/',
+      'User-agent: redditbot',
+      'Allow: /',
+      'Allow: /media/',
+      'User-agent: facebookexternalhit',
+      'Allow: /',
+      'Allow: /media/',
+      'User-agent: WhatsApp',
+      'Allow: /',
+      'Allow: /media/',
+      'User-agent: LinkedInBot',
+      'Allow: /',
+      'User-agent: TelegramBot',
+      'Allow: /',
       '',
       'User-agent: GPTBot',
       'Allow: /',
@@ -2740,7 +2760,7 @@ app.get('/robots.txt', (req, res) => {
 });
 
 app.get('/sitemap.xml', (req, res) => {
-  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const baseUrl = getRequestBaseUrl(req);
   const prods = db.prepare('SELECT id, slug, created_at FROM products ORDER BY id ASC').all();
   const posts = db.prepare('SELECT slug, updated_at, created_at FROM blog_posts WHERE published = 1 ORDER BY id DESC').all();
 
@@ -2809,48 +2829,207 @@ app.get(['/llms.txt', '/llms-full.txt'], (req, res) => {
   res.type('text/plain').send(lines.join('\n'));
 });
 
-// Serve built frontend in production with Server-Side Facebook/WhatsApp OpenGraph injection on /product/:id*
+function getRequestBaseUrl(req) {
+  const host = String(req.headers['x-forwarded-host'] || req.get('host') || `localhost:${PORT}`)
+    .split(',')[0]
+    .trim();
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'http')
+    .split(',')[0]
+    .trim();
+  const isHttps = forwardedProto === 'https' || host.includes('trycloudflare.com');
+  return `${isHttps ? 'https' : forwardedProto}://${host}`;
+}
+
+function renderHtmlWithOpenGraph(res, indexPath, {
+  title,
+  description,
+  url,
+  type = 'website',
+  siteName = 'MoonStar Cart Aqua',
+  imageUrl,
+  imageWidth = null,
+  imageHeight = null,
+  imageAlt = '',
+  extraTags = [],
+}) {
+  let html = fs.readFileSync(indexPath, 'utf8');
+  const isJpeg = /\.jpe?g(\?|$)/i.test(imageUrl);
+  const isPng = /\.png(\?|$)/i.test(imageUrl);
+  const imgType = isJpeg ? 'image/jpeg' : isPng ? 'image/png' : '';
+  let domainHost = '';
+  try {
+    domainHost = new URL(url).host;
+  } catch {
+    domainHost = '';
+  }
+
+  const ogTags = [
+    `<meta name="description" content="${escapeHtml(description)}" />`,
+    `<meta property="og:site_name" content="${escapeHtml(siteName)}" />`,
+    `<meta property="og:title" content="${escapeHtml(title)}" />`,
+    `<meta property="og:description" content="${escapeHtml(description)}" />`,
+    `<meta property="og:type" content="${escapeHtml(type)}" />`,
+    `<meta property="og:url" content="${escapeHtml(url)}" />`,
+    `<meta property="og:image" content="${escapeHtml(imageUrl)}" />`,
+    imageUrl.startsWith('https://')
+      ? `<meta property="og:image:secure_url" content="${escapeHtml(imageUrl)}" />`
+      : '',
+    imgType ? `<meta property="og:image:type" content="${imgType}" />` : '',
+    imageWidth ? `<meta property="og:image:width" content="${Number(imageWidth)}" />` : '',
+    imageHeight ? `<meta property="og:image:height" content="${Number(imageHeight)}" />` : '',
+    imageAlt ? `<meta property="og:image:alt" content="${escapeHtml(imageAlt)}" />` : '',
+    `<meta name="twitter:card" content="summary_large_image" />`,
+    domainHost ? `<meta name="twitter:domain" content="${escapeHtml(domainHost)}" />` : '',
+    `<meta name="twitter:url" content="${escapeHtml(url)}" />`,
+    `<meta name="twitter:title" content="${escapeHtml(title)}" />`,
+    `<meta name="twitter:description" content="${escapeHtml(description)}" />`,
+    `<meta name="twitter:image" content="${escapeHtml(imageUrl)}" />`,
+    imageAlt ? `<meta name="twitter:image:alt" content="${escapeHtml(imageAlt)}" />` : '',
+    `<link rel="image_src" href="${escapeHtml(imageUrl)}" />`,
+    `<link rel="canonical" href="${escapeHtml(url)}" />`,
+    ...extraTags,
+  ]
+    .filter(Boolean)
+    .join('\n    ');
+
+  html = html
+    .replace(/<meta[^>]*property="og:[^"]+"[^>]*>/gi, '')
+    .replace(/<meta[^>]*property="product:[^"]+"[^>]*>/gi, '')
+    .replace(/<meta[^>]*name="twitter:[^"]+"[^>]*>/gi, '')
+    .replace(/<meta[^>]*name="description"[^>]*content="[^"]*"[^>]*>/gi, '')
+    .replace(/<link[^>]*rel="(image_src|canonical)"[^>]*>/gi, '')
+    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>\n    ${ogTags}`);
+
+  res.setHeader('Cache-Control', 'no-cache');
+  res.type('html').send(html);
+}
+
+// Serve built frontend in production with Server-Side Facebook/WhatsApp OpenGraph injection on all routes
 const distDir = path.join(rootDir, 'dist');
 if (fs.existsSync(distDir)) {
-  app.use(express.static(distDir));
+  app.use(express.static(distDir, { index: false }));
 
   app.get(['/product/:id', '/product/:id/:slug'], (req, res) => {
     const indexPath = path.join(distDir, 'index.html');
-    let html = fs.readFileSync(indexPath, 'utf8');
+    const settings = getSettingsObj();
+    const storeName = settings.store_name || 'MoonStar Cart Aqua';
+    const baseUrl = getRequestBaseUrl(req);
+    const defaultImg = `${baseUrl}/media/social-share-hero.jpg?v=2`;
     const prod = db.prepare('SELECT * FROM products WHERE id = ?').get(Number(req.params.id));
-    if (prod) {
-      const settings = getSettingsObj();
-      const storeName = settings.store_name || 'MoonStar Cart Aqua';
-      const baseUrl = `${req.protocol}://${req.get('host')}`;
-      const imgs = JSON.parse(prod.images || '[]');
-      const ogImg = imgs[0]
-        ? imgs[0].startsWith('http')
-          ? imgs[0]
-          : `${baseUrl}${imgs[0]}`
-        : `${baseUrl}/media/aquascape-poster.jpg`;
-      const ogTitle = `${prod.name} — ₹${prod.price} | ${storeName}`;
-      const ogDesc = String(prod.description || prod.care_notes || `Buy fresh ${prod.name} online in India with zero-fee WhatsApp billing.`).slice(0, 180);
-      const canonical = `${baseUrl}/product/${prod.id}/${prod.slug}`;
-      const fbMeta = [
-        `<meta name="description" content="${escapeHtml(ogDesc)}" />`,
-        `<meta property="og:title" content="${escapeHtml(ogTitle)}" />`,
-        `<meta property="og:description" content="${escapeHtml(ogDesc)}" />`,
-        `<meta property="og:image" content="${escapeHtml(ogImg)}" />`,
-        `<meta property="og:url" content="${escapeHtml(canonical)}" />`,
-        `<meta property="og:type" content="product" />`,
-        `<meta property="product:price:amount" content="${Number(prod.price)}" />`,
-        `<meta property="product:price:currency" content="INR" />`,
-      ].join('\n    ');
-      html = html
-        .replace(/<meta[^>]*property="og:(title|description|type|image|url)"[^>]*>/gi, '')
-        .replace(/<meta[^>]*name="description"[^>]*content="[^"]*"[^>]*>/i, '')
-        .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(ogTitle)}</title>\n    ${fbMeta}`);
+
+    if (!prod) {
+      return renderHtmlWithOpenGraph(res, indexPath, {
+        title: `${storeName} — Live Aquatic Plants, Bowl Lotus & Aquascaping (India & NRIs)`,
+        description: 'Fresh healthy nursery stock shipped PAN India with Live-Arrival Guarantee. Zero-fee direct WhatsApp billing (9619001470) & UPI.',
+        url: `${baseUrl}${req.originalUrl}`,
+        siteName: storeName,
+        imageUrl: defaultImg,
+        imageWidth: 1024,
+        imageHeight: 712,
+        imageAlt: `${storeName} — Fresh Nursery Stock Live Aquatic Plants`,
+      });
     }
-    res.type('html').send(html);
+
+    const hydrated = hydrateProduct(prod, getActivePromotions());
+    const rasterImgs = (hydrated.images || []).filter((u) => u && !/\.svg(\?|$)/i.test(u));
+    const chosenImg = rasterImgs[0] || '';
+    const ogImg = chosenImg
+      ? chosenImg.startsWith('http')
+        ? chosenImg
+        : `${baseUrl}${chosenImg}`
+      : defaultImg;
+
+    const livePrice = Number(hydrated.effective_price ?? hydrated.price);
+    const compareMrp = hydrated.mrp
+      ? Number(hydrated.mrp)
+      : livePrice < Number(hydrated.base_price)
+      ? Number(hydrated.base_price)
+      : 0;
+    const offPct = compareMrp > livePrice ? Math.round(((compareMrp - livePrice) / compareMrp) * 100) : 0;
+    const priceText =
+      offPct > 0 ? `₹${livePrice} (${offPct}% OFF • MRP ₹${compareMrp})` : `₹${livePrice}`;
+    const stockText = hydrated.in_stock ? 'In Stock PAN India' : 'Currently Out of Stock';
+    const rawDesc = String(
+      hydrated.description ||
+        hydrated.care_notes ||
+        `Buy fresh ${hydrated.name} online in India with zero-fee WhatsApp billing.`
+    ).trim();
+
+    const ogTitle = `${hydrated.name} — ${priceText} | ${storeName}`;
+    const ogDesc = `Price: ${priceText} • ${stockText} • ${rawDesc}`.slice(0, 200);
+
+    return renderHtmlWithOpenGraph(res, indexPath, {
+      title: ogTitle,
+      description: ogDesc,
+      url: `${baseUrl}/product/${hydrated.id}/${hydrated.slug}`,
+      type: 'product',
+      siteName: storeName,
+      imageUrl: ogImg,
+      imageWidth: chosenImg ? null : 1024,
+      imageHeight: chosenImg ? null : 712,
+      imageAlt: `${hydrated.name} — ${priceText}`,
+      extraTags: [
+        `<meta property="product:price:amount" content="${livePrice}" />`,
+        `<meta property="product:price:currency" content="INR" />`,
+        `<meta property="og:price:amount" content="${livePrice}" />`,
+        `<meta property="og:price:currency" content="INR" />`,
+        `<meta property="product:availability" content="${hydrated.in_stock ? 'in stock' : 'out of stock'}" />`,
+        `<meta name="twitter:label1" content="Price" />`,
+        `<meta name="twitter:data1" content="₹${livePrice} INR${offPct > 0 ? ` (${offPct}% OFF)` : ''}" />`,
+        `<meta name="twitter:label2" content="MRP / Stock" />`,
+        `<meta name="twitter:data2" content="${compareMrp > livePrice ? `MRP ₹${compareMrp} • ` : ''}${hydrated.in_stock ? 'In Stock' : 'Out of Stock'}" />`,
+      ],
+    });
   });
 
-  app.get('*', (_req, res) => {
-    res.sendFile(path.join(distDir, 'index.html'));
+  app.get('/blog/:slug', (req, res) => {
+    const indexPath = path.join(distDir, 'index.html');
+    const settings = getSettingsObj();
+    const storeName = settings.store_name || 'MoonStar Cart Aqua';
+    const baseUrl = getRequestBaseUrl(req);
+    const defaultImg = `${baseUrl}/media/social-share-hero.jpg?v=2`;
+    const post = db
+      .prepare('SELECT title, excerpt, slug, cover_image FROM blog_posts WHERE slug = ? AND published = 1')
+      .get(String(req.params.slug || ''));
+
+    const ogImg = post?.cover_image
+      ? post.cover_image.startsWith('http')
+        ? post.cover_image
+        : `${baseUrl}${post.cover_image}`
+      : defaultImg;
+
+    return renderHtmlWithOpenGraph(res, indexPath, {
+      title: post ? `${post.title} — ${storeName} Blog` : `${storeName} Aquascaping Blog`,
+      description:
+        post?.excerpt ||
+        'Aquascaping guides, plant care tips & NRI guidance from MoonStar Cart Aqua.',
+      url: `${baseUrl}/blog/${encodeURIComponent(req.params.slug || '')}`,
+      type: 'article',
+      siteName: storeName,
+      imageUrl: ogImg,
+      imageWidth: post?.cover_image ? null : 1024,
+      imageHeight: post?.cover_image ? null : 712,
+      imageAlt: post?.title || storeName,
+    });
+  });
+
+  app.get('*', (req, res) => {
+    const indexPath = path.join(distDir, 'index.html');
+    const settings = getSettingsObj();
+    const storeName = settings.store_name || 'MoonStar Cart Aqua';
+    const baseUrl = getRequestBaseUrl(req);
+    return renderHtmlWithOpenGraph(res, indexPath, {
+      title: `${storeName} — Live Aquatic Plants, Bowl Lotus & Aquascaping (India & NRIs)`,
+      description:
+        'Fresh healthy nursery stock shipped PAN India with Live-Arrival Guarantee. Zero-fee direct WhatsApp billing (9619001470) & UPI.',
+      url: `${baseUrl}${req.originalUrl || '/'}`,
+      type: 'website',
+      siteName: storeName,
+      imageUrl: `${baseUrl}/media/social-share-hero.jpg?v=2`,
+      imageWidth: 1024,
+      imageHeight: 712,
+      imageAlt: `${storeName} — Fresh Nursery Stock Live Aquatic Plants & Bowl Lotus`,
+    });
   });
 }
 

@@ -1,15 +1,20 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
-import { Phone, Mail, MapPin, MessageCircle, ShieldCheck } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Phone, Mail, MapPin, MessageCircle, ShieldCheck, BookOpen } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import MoonstarLogo from './MoonstarLogo';
 import { isLocalOwnerHost } from '../utils/adminAccess';
 import { trackCommunityEvent } from '../utils/community';
 import { buildWhatsAppLink } from '../utils/whatsapp';
+import { buildExternalBlogUrl, DEFAULT_COMMUNITY_BLOG_URL } from '../utils/blogLink';
 
 export default function Footer() {
-  const { settings } = useStore();
+  const { settings, account, requestBlogVisit } = useStore();
+  const navigate = useNavigate();
   const storeName = settings.store_name || 'MoonStar Cart Aqua';
+  const resolvedBlogSetting =
+    settings.external_blog_url === undefined ? DEFAULT_COMMUNITY_BLOG_URL : settings.external_blog_url;
+  const externalBlogHref = resolvedBlogSetting ? buildExternalBlogUrl(resolvedBlogSetting, account) : '';
   const waHref = buildWhatsAppLink(
     settings.whatsapp_number || '919619001470',
     `Hi ${storeName}, I need help with an order.`
@@ -80,15 +85,14 @@ export default function Footer() {
               </Link>
             </li>
             <li>
-              {settings.external_blog_url ? (
-                <a href={settings.external_blog_url} target="_blank" rel="noreferrer" className="font-semibold text-[#FDE68A] hover:text-white">
-                  Aquascape Blog &amp; Community →
-                </a>
-              ) : (
-                <Link to="/blog" className="font-semibold text-[#FDE68A] hover:text-white">
-                  Aquascape Blog &amp; Guides →
-                </Link>
-              )}
+              <button
+                type="button"
+                onClick={() => requestBlogVisit({ href: externalBlogHref, internalPath: '/blog', onNavigate: navigate })}
+                className="inline-flex items-center gap-1 font-semibold text-[#FDE68A] hover:text-white text-left"
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                {externalBlogHref ? 'Aquascaping Blog & Community →' : 'Aquascaping Blog & Guides →'}
+              </button>
             </li>
             <li>
               <a

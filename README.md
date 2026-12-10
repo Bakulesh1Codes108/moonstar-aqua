@@ -2,45 +2,70 @@
 
 ![MoonStar Cart Aqua Landing Page](./docs/landing-preview.png)
 
-Full-stack e-commerce storefront & Direct WhatsApp billing platform for **MoonStar Cart Aqua**, built with React, Vite, Tailwind CSS, Express, and Node's built-in `node:sqlite`.
+Full-stack e-commerce storefront, Verified Hobbyist Reviews Hub, and Direct Zero-Fee WhatsApp Billing platform for **MoonStar Cart Aqua** (`Angel Aquarium, Dahisar East, Mumbai - 400068`), built with **React, Vite, Tailwind CSS, Express, and Node `node:sqlite`**.
 
-## Features
-- **Glassy UI, Blue Liquid Neumorphic Controls & White / Black Dark Theme**:
-  - Instant lightweight **White & Sleek Black Dark Mode** toggle (`Moon/Sun`) persisted per browser with GPU-friendly **Ocean-Blue & Phoenix-Orange Liquid Neumorphic Buttons** (`.neu-btn`, `.neu-btn-primary`, `.neu-btn-amber`, `.neu-btn-dark`)
-  - Frosted glassmorphism surfaces (`.glass-header`, `.glass-panel`, `.glass-card`)
-  - Custom SVG **Moonstar Phoenix-Fish in Emerald-Blue Crescent Moon** logo (`MoonstarLogo`) and matching SVG favicon (`/favicon.svg`)
-- **Full-Bleed Aquascape Video Hero** (`public/media/aquascape-hero.mp4`) with unobtrusive Play/Pause toggle & Trust & Proof strip
-- **Aquascaper Discovery (Tropical Zone + BunnyCart-Inspired UX)**:
-  - Instant **Header Live Search Autocomplete** by plant name, category, light, or placement
-  - **Wishlist (`❤️ Saved`)** persistence + facet filters by **Light**, **Difficulty**, **Placement**, **Stock**, and **Sort**
-  - Care micro-badges on product cards, a 4-column **Plant Specs** matrix (`Difficulty`, `Light`, `CO₂`, `Placement`), **Water Parameters** (`Temp: 22–27°C · pH: 6.2–7.4`), **4 Verified Nursery Trust Ink Stamps**, and a **Blog-Style Botanical Guide** (`blog_article`, editable in `/admin`) on product pages
-  - **"Start Small. Grow Big."** 4-step beginner aquascape guide & interactive **FAQ Accordion**
-- **Floating Tropical-Style Chat Concierge & Organic Social Proof**:
-  - Bottom-right frosted **Chat Box Widget** (`Ask an Expert`, `Join VIP Community`, Beginner Plant Picks, Shipping Info, Order Tracker, and direct WhatsApp composer)
-  - Calm, one-by-one **Bottom-Left Real-Time Proof** randomly alternating single orders, multi-buyer groups, and 3-buyer batches across organic intervals
-- **Store Location**: `Angel Aquarium, near Maruti Nagar, Ashokvan, Dahisar East, Mumbai - 400068`
-- **Customizable Store Headers & Pause Banner** (`Store & UPI Settings` in `/admin`):
-  - Custom top announcement bar + toggleable `"Orders Are Paused"` operational header notice
-- **Direct WhatsApp Bill Checkout (Owner Collects UPI in Chat — `9619001470`)**:
-  - Delivery choice between **PAN-India Express Air** and **Mumbai Same-Day Delivery (Porter)**
-  - Checkout immediately opens WhatsApp DM from the customer to `9619001470` carrying full **Itemized Bill, Name, Mobile Number, Delivery Method & Address**, with manual owner UPI ID collection directly on WhatsApp
-  - Archived **Direct UPI QR / UPI Intent / Split Pay (> ₹2,000) / UTR** components preserved in [`beyond-whatsapp-payments/`](./beyond-whatsapp-payments/) for effortless future reactivation
-  - Shareable `/order-status/<code>` summary page & Mobile OTP option (configurable in Admin)
-  - **Verified Email Discount (Extra 5% OFF)**: supports Free Instant Screen Code, **Brevo** (300/day free), or **Resend** (100/day free)
-  - **Live Fishes, Shrimps, Snails & Plants Checkout Terms**: customizable directly from `/admin`
+---
+
+## Screenshots & Feature Showcase
+
+### 1. Product Catalog & Live Nursery Stock (`Amazon Sword ₹100 & ₹800`, Real Tank Media)
+![Product Catalog and Real Nursery Stock](./docs/amazon-sword-catalog.png)
+
+### 2. One-Tap Product & Store Social Sharing (WhatsApp, Facebook, FB Groups, Reddit & X)
+![Product Social Share Menu with Live Pricing](./docs/product-share-menu.png)
+
+- **Rich Link Cards Everywhere (`og:image` + Live Pricing):** Server-side Open Graph (`og:*`), `product:price:*`, `twitter:card="summary_large_image"` (`twitter:label1`/`data1` pricing, `twitter:image:alt`), and `<link rel="image_src">` injected on `/`, `/blog/*`, and every `/product/:id/:slug` route ([`server/index.js`](./server/index.js)).
+- **Explicit Crawler Support (`/robots.txt`):** Allows `Twitterbot`, `redditbot`, `facebookexternalhit`, `WhatsApp`, `LinkedInBot`, and `TelegramBot` alongside AI discovery crawlers (`/llms.txt`, `/sitemap.xml`, `/api/catalog-feed.json`).
+- **Hero Fallback & Per-Product Photos:** Products with uploaded gallery images share their exact photo; others cleanly fall back to [`public/media/social-share-hero.jpg`](./public/media/social-share-hero.jpg) (`1024×712` JPEG, under WhatsApp's 300 KB preview threshold).
+- **One-Tap Share UI ([`ProductShareBar.jsx`](./src/components/ProductShareBar.jsx)):** Compact share dropdown on every product card + full share bar on product detail pages carrying live discounted `₹Price`, MRP savings %, and direct product links.
+
+### 3. Free Multi-Platform Profile Sign-In, Blog Prompt & Glass-Blur "Coming Soon" Blogs
+![Free Profile Sign-In and Blurred Coming Soon Blogs](./docs/profile-auth-coming-soon.png)
+
+- **Did You Sign In Profile Before Visiting Blog? ([`BlogSignInPromptModal.jsx`](./src/components/BlogSignInPromptModal.jsx)):** Clicking **Aquascaping Blog** anywhere (Hero, Navbar, Footer, Coming Soon shelf, or `/blog`) asks signed-out visitors if they signed into their profile first, with 1-click **Sign In / Create Profile First** (auto-continues to the blog after login), **Yes, Already Signed In**, or **Skip**.
+- **100% Free Customer Authentication ([`ProfileAuthModal.jsx`](./src/components/ProfileAuthModal.jsx)):** Supports **Google** (50k/mo free tier), **Facebook**, **Email OTP**, **Phone OTP**, and **Telegram Bot** login, storing platform classification cleanly in Customer CRM.
+- **Frosted Glass-Blur "Coming Soon" Over Blogs ([`ComingSoonBlogsBlur.jsx`](./src/components/ComingSoonBlogsBlur.jsx)):** Translucent glass-blur **Coming Soon / Blogs Launching Soon** showcase overlaid on blurred aquascaping blog preview cards at the bottom of the storefront and `/blog` (adapted for both Light & Black Dark themes).
+- **External Blog & Community Linking ([`blogLink.js`](./src/utils/blogLink.js)):** Connects seamlessly to the standalone **Blogina** magazine/community hub, plus an admin-editable minimized **Nursery Mini-Blog** ([`MiniBlogAccordion.jsx`](./src/components/MiniBlogAccordion.jsx)) and per-product minimized care summaries.
+
+### 4. Amazon-Style Verified Customer Reviews, Photos & Videos Over Planted Tank Backdrop
+![Verified Customer Reviews Over Planted Tank Backdrop](./docs/reviews-backdrop.png)
+
+- **Planted Tank Frosted Backdrop ([`AmazonReviewsSection.jsx`](./src/components/AmazonReviewsSection.jsx)):** Verified review summary bars, customer photo/video gallery, and individual comment cards float in frosted glass cards over [`public/media/reviews-aquascape-bg.jpg`](./public/media/reviews-aquascape-bg.jpg).
+- **Multi-File Photo & Video Uploads:** Verified reviewers can attach photos and unboxing videos directly to reviews (persisted to `site_reviews` and synced to `customers` CRM).
+- **Admin Moderation (`Reviews & Accounts` tab):** Store owner can hide/approve/delete reviews or media and keep or delete verified reviewer accounts.
+
+### 5. Admin-Only Front Website Timed Promo Popup (Flash / Seasonal / Festival)
+![Admin Timed Promo Popup Editor](./docs/admin-promo-popup.png)
+
+- **Configurable Landing Delay ([`PromoOfferPopup.jsx`](./src/components/PromoOfferPopup.jsx)):** Appears in front of visitors after your chosen landing delay (default `180` seconds = **3 minutes**, configurable down to `5s` or up to custom minutes/schedules).
+- **Minimisable & Cancellable UX:** Visitors can **Minimize** the popup into a floating bottom-right corner pill (`⚡ Flash Sale`, `🌿 Seasonal Sale`, `🪔 Festival Offer`) to reopen anytime, or **Cancel (`×`)** with configurable cooldown (`15` mins or once per visit).
+- **Strictly Admin-Controlled ([`AdminPromoPopupCard.jsx`](./src/components/AdminPromoPopupCard.jsx)):** Locked behind `/admin` (local host check + Admin PIN) with 1-click **Flash Discount**, **Seasonal Sale**, **Festival Sale** presets, live countdown timer (`End Date & Time`), and instant import from scheduled offers.
+
+---
+
+## Core Storefront, Checkout & Security Features
+
+- **Glassy UI, Blue Liquid Neumorphic Controls & Light / Dark Theme**:
+  - Instant **White & Sleek Black Dark Mode** toggle (`Moon/Sun`) + GPU-friendly **Ocean-Blue & Phoenix-Orange Liquid Neumorphic Buttons** (`.neu-btn`, `.neu-btn-primary`, `.neu-btn-amber`, `.neu-btn-dark`).
+  - Custom SVG **Moonstar Phoenix-Fish in Emerald-Blue Crescent Moon** logo (`MoonstarLogo`) and matching SVG favicon (`/favicon.svg`).
+- **Full-Bleed Aquascape Video Hero** (`public/media/aquascape-hero.mp4`) with Play/Pause toggle & Trust Strip (`PAN India Dispatch`, `Direct WhatsApp Billing`, `Healthy Nursery Stock`).
+- **Aquascaper Discovery & Product Detail UX**:
+  - Header live search autocomplete, Wishlist (`❤️ Saved`), and facet filters (**Light**, **Difficulty**, **Placement**, **Stock**, **Sort**).
+  - Interactive **Amazon-Style Hover/Tap Image Zoom**, **"How It Looks in Tank"** carousel, 4-column **Plant Specs**, **Water Parameters** (`22–27°C · pH 6.2–7.4`), **Start Small. Grow Big.** guide, and **FAQs** (including India & Dubai/Qatar NRI shipping laws).
+- **Smart WhatsApp Community Pop-In ([`WhatsAppCommunityPopin.jsx`](./src/components/WhatsAppCommunityPopin.jsx))**:
+  - Activates only after 3+ minutes on site and bottom/mid-catalog scroll, respects a 15-minute cooldown after 1st cancel, stops after 2 cancels or once joined, and logs join/dismiss events to DB.
+- **Direct WhatsApp Bill Checkout (0% Gateway Fee — `9619001470`)**:
+  - Supports **PAN-India Express Air** and **Mumbai Same-Day Delivery (Porter)**, opening WhatsApp DM with full itemized bill, address & customer details so the owner collects UPI payment directly in chat.
+  - Archived direct UPI QR / split-pay components preserved in [`beyond-whatsapp-payments/`](./beyond-whatsapp-payments/).
+  - Verified Email Discount (`5% OFF` via Free Screen Code, **Brevo**, or **Resend**), 3-Tier Free Gifts/Shipping bar, Gift Wrap (`+₹99`), PIN code delivery estimator, and `/catalog` PDF price list.
 - **India DPDP Act 2023 Compliance & Cybersecurity**:
-  - Explicit DPDP 2023 checkout consent + interactive Data Access & Erasure tool on [`/policy?tab=dpdp`](./src/pages/PolicyPage.jsx)
-  - Parameterized SQLite queries, HTTP security headers, API sliding-window rate limiters, `/api/health`, and 24x7 Telegram monitor ([`scripts/monitor-24x7.mjs`](./scripts/monitor-24x7.mjs))
-  - Pilot hosting, Cloudflare Tunnel setup, capacity & cyber guide: [`PILOT-HOSTING-SECURITY-GUIDE.md`](./PILOT-HOSTING-SECURITY-GUIDE.md)
-- **Indian Customer UX & Rewards**:
-  - 3-Tier **"Unlock Free Gifts & Shipping"** progress bar + 1-click cross-sells + Gift Wrap (`+₹99`)
-  - 6-digit Indian PIN code delivery estimator & 3-Step Live-Arrival Guarantee
-  - Shareable Full Catalog & Printable PDF Price List (`/catalog`)
+  - Explicit DPDP 2023 checkout consent + interactive Data Access & Erasure vault on [`/policy?tab=dpdp`](./src/pages/PolicyPage.jsx) (with encrypted AES-256-GCM archival backup of erased records in Admin).
+  - Parameterized SQLite queries, security headers, API sliding-window rate limiters, `/api/health`, and 24×7 Telegram uptime monitor ([`scripts/monitor-24x7.mjs`](./scripts/monitor-24x7.mjs)).
+  - Pilot hosting & Cloudflare Tunnel guide: [`PILOT-HOSTING-SECURITY-GUIDE.md`](./PILOT-HOSTING-SECURITY-GUIDE.md).
 - **Owner Admin Dashboard (`/admin`, default PIN `lotus123`)**:
-  - **Customer Profiles CRM (`Customers` tab)**: auto-saves customer mobile, email, address, order count, total spent, and expandable past orders on checkout, with editable owner remarks, customer kind/tags, and review notes
-  - Add / Edit / Delete / **Long-Term Freeze** products (with custom freeze reason, care specs, and uploaded photos/videos)
-  - Push **Best Sellers** & schedule **Offers / Festivals** by dates, days of week, and IST timings
-  - Forever-free **Telegram Bot** alerts & packing reminders
+  - Add / Edit / Delete / **Long-Term Freeze** products, schedule **Offers & Festivals**, manage **Customer CRM** & orders, edit **Blog & AI SEO** (`/blog`, `/llms.txt`, `/sitemap.xml`), and configure free **Telegram Bot** alerts.
+
+---
 
 ## Run Locally
 ```bash
@@ -48,4 +73,4 @@ npm install
 npm run build
 npm start
 ```
-Open `http://localhost:4000`.
+Open `http://localhost:4000` (Admin Dashboard: `http://localhost:4000/admin`).

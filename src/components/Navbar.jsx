@@ -13,15 +13,31 @@ import {
   ArrowRight,
   Sun,
   Moon,
+  UserCheck,
+  LogIn,
+  BookOpen,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import MoonstarLogo from './MoonstarLogo';
 import { isLocalOwnerHost } from '../utils/adminAccess';
 import { trackCommunityEvent } from '../utils/community';
 import { buildWhatsAppLink, formatINR } from '../utils/whatsapp';
+import { buildExternalBlogUrl, DEFAULT_COMMUNITY_BLOG_URL } from '../utils/blogLink';
 
 export default function Navbar() {
-  const { settings, categories, products, activePromotions, cartCount, theme, toggleTheme } = useStore();
+  const {
+    settings,
+    categories,
+    products,
+    activePromotions,
+    cartCount,
+    theme,
+    toggleTheme,
+    account,
+    openProfileAuth,
+    signOutAccount,
+    requestBlogVisit,
+  } = useStore();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [shopDropOpen, setShopDropOpen] = useState(false);
   const [mobileShopOpen, setMobileShopOpen] = useState(false);
@@ -70,6 +86,9 @@ export default function Navbar() {
   );
   const waCommunityUrl =
     settings.whatsapp_community_url || 'https://chat.whatsapp.com/GlpPCduoRi2G6O0Gr8ghzl';
+  const resolvedBlogSetting =
+    settings.external_blog_url === undefined ? DEFAULT_COMMUNITY_BLOG_URL : settings.external_blog_url;
+  const externalBlogHref = resolvedBlogSetting ? buildExternalBlogUrl(resolvedBlogSetting, account) : '';
   const topPromo = activePromotions && activePromotions[0];
   const freeAbove = Number(settings.free_delivery_above || 999);
   const delFee = Number(settings.delivery_charge || 190);
@@ -202,25 +221,18 @@ export default function Navbar() {
               Price List
             </Link>
 
-            {settings.external_blog_url ? (
-              <a
-                href={settings.external_blog_url}
-                target="_blank"
-                rel="noreferrer"
-                className="text-sm font-semibold text-[#344E43] hover:text-[#0D5C46]"
-              >
-                Blog &amp; Community
-              </a>
-            ) : (
-              <Link
-                to="/blog"
-                className={`text-sm font-semibold transition-colors ${
-                  location.pathname.startsWith('/blog') ? 'text-[#0D5C46]' : 'text-[#344E43] hover:text-[#0D5C46]'
-                }`}
-              >
-                Blog &amp; Community
-              </Link>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                setDrawerOpen(false);
+                requestBlogVisit({ href: externalBlogHref, internalPath: '/blog', onNavigate: navigate });
+              }}
+              className={`text-sm font-semibold transition-colors ${
+                location.pathname.startsWith('/blog') ? 'text-[#0D5C46]' : 'text-[#344E43] hover:text-[#0D5C46]'
+              }`}
+            >
+              Aquascaping Blog
+            </button>
 
             <Link
               to="/orders"
@@ -266,6 +278,28 @@ export default function Navbar() {
                 <Moon className="h-4.5 w-4.5 text-[#0D5C46]" />
               )}
             </button>
+
+            {account ? (
+              <button
+                type="button"
+                onClick={signOutAccount}
+                title={`Signed in as ${account.name} (${account.auth_provider}) — Tap to sign out`}
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#86EFAC] bg-[#ECFDF5] px-2.5 py-2 text-[11px] font-extrabold text-[#15803D] hover:bg-[#DCFCE7] transition"
+              >
+                <UserCheck className="h-3.5 w-3.5" />
+                <span className="max-w-[85px] truncate">{account.name}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openProfileAuth()}
+                title="Sign In / Verify Customer Profile (Free)"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[#CBE0D5] bg-[#F2F8F5] px-2.5 py-2 text-[11px] font-extrabold text-[#0B3B2E] hover:bg-[#E1F0E8] transition"
+              >
+                <LogIn className="h-3.5 w-3.5 text-[#0D5C46]" />
+                Sign In
+              </button>
+            )}
 
             <a
               href={waCommunityUrl}
@@ -459,26 +493,45 @@ export default function Navbar() {
                 Full Catalog &amp; PDF Price List
               </Link>
 
-              {settings.external_blog_url ? (
-                <a
-                  href={settings.external_blog_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => setDrawerOpen(false)}
-                  className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#11221B] hover:bg-[#EFF7F3]"
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  requestBlogVisit({ href: externalBlogHref, internalPath: '/blog', onNavigate: navigate });
+                }}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-[#11221B] hover:bg-[#EFF7F3]"
+              >
+                <BookOpen className="h-4 w-4 text-[#0D5C46]" />
+                Aquascaping Blog &amp; Community
+              </button>
+
+              {account ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    signOutAccount();
+                  }}
+                  className="flex w-full items-center justify-between rounded-xl bg-[#ECFDF5] px-3 py-2.5 text-left text-sm font-extrabold text-[#15803D]"
                 >
-                  <span>📝</span>
-                  Aquascape Blog &amp; Community
-                </a>
+                  <span className="flex items-center gap-2.5">
+                    <UserCheck className="h-4 w-4" />
+                    Profile: {account.name}
+                  </span>
+                  <span className="text-[11px] underline">Sign Out</span>
+                </button>
               ) : (
-                <Link
-                  to="/blog"
-                  onClick={() => setDrawerOpen(false)}
-                  className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#11221B] hover:bg-[#EFF7F3]"
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    openProfileAuth();
+                  }}
+                  className="flex w-full items-center gap-3 rounded-xl bg-[#F2F8F5] px-3 py-2.5 text-left text-sm font-extrabold text-[#0B3B2E] hover:bg-[#E1F0E8]"
                 >
-                  <span>📝</span>
-                  Aquascape Blog &amp; Community
-                </Link>
+                  <LogIn className="h-4 w-4 text-[#0D5C46]" />
+                  Sign In Profile (Free)
+                </button>
               )}
 
               <a

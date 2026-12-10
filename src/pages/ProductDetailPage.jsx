@@ -25,9 +25,11 @@ import {
 import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/ProductCard';
 import ProductMedia from '../components/ProductMedia';
+import ProductShareBar from '../components/ProductShareBar';
 import AmazonReviewsSection from '../components/AmazonReviewsSection';
 import SeoHead from '../components/SeoHead';
 import { discountPercent, formatINR } from '../utils/whatsapp';
+import { buildProductShareInfo } from '../utils/socialShare';
 
 export default function ProductDetailPage() {
   const { id } = useParams();
@@ -109,21 +111,22 @@ export default function ProductDetailPage() {
     ...(product.videos || []).map((url) => ({ type: 'video', url })),
   ];
   const cartItem = cart.find((i) => i.productId === product.id);
-  const off = discountPercent(product.price, product.mrp);
+  const off = discountPercent(product.effective_price ?? product.price, product.mrp);
   const related = products.filter((p) => p.id !== product.id).slice(0, 4);
+  const shareInfo = buildProductShareInfo(product, settings.store_name || 'MoonStar Cart Aqua');
 
   const handleShare = async () => {
     const url = window.location.href;
     if (navigator.share) {
       try {
-        await navigator.share({ title: product.name, url });
+        await navigator.share({ title: shareInfo.title, text: shareInfo.shareText, url });
         return;
       } catch {
         // fallback to clipboard
       }
     }
-    await navigator.clipboard.writeText(url);
-    showToast('Product link copied!');
+    await navigator.clipboard.writeText(`${shareInfo.shareText}\n${url}`);
+    showToast(`Copied product link + ₹${shareInfo.livePrice} price!`);
   };
 
   const handleBuyNow = () => {
@@ -138,20 +141,24 @@ export default function ProductDetailPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 pb-28 sm:px-6">
       <SeoHead
-        title={`${product.name} — ${settings.store_name || 'MoonStar Cart Aqua'}`}
-        description={product.description || product.care_notes || `Buy ${product.name} online in India with zero-fee WhatsApp billing & UPI.`}
+        title={shareInfo.title}
+        description={`Price: ${shareInfo.priceLine} • ${product.in_stock ? 'In Stock PAN India' : 'Out of Stock'} • ${
+          product.description || product.care_notes || `Buy ${product.name} online in India with zero-fee WhatsApp billing & UPI.`
+        }`}
         canonicalPath={`/product/${product.id}/${product.slug}`}
+        imageUrl={shareInfo.firstRasterImage}
         jsonLd={{
           '@context': 'https://schema.org',
           '@type': 'Product',
           name: product.name,
+          image: [shareInfo.firstRasterImage],
           description: product.description,
           sku: String(product.id),
           category: product.category_name || 'Aquatic Plants',
           offers: {
             '@type': 'Offer',
             priceCurrency: 'INR',
-            price: Number(product.effective_price ?? product.price),
+            price: shareInfo.livePrice,
             availability: product.in_stock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
             areaServed: ['IN', 'AE', 'QA'],
           },
@@ -242,7 +249,7 @@ export default function ProductDetailPage() {
               <Share2 className="h-4 w-4" />
             </button>
             <a
-              href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(window.location.href)}`}
+              href={shareInfo.facebookUrl}
               target="_blank"
               rel="noreferrer"
               onClick={(e) => e.stopPropagation()}
@@ -459,6 +466,8 @@ export default function ProductDetailPage() {
                 </span>
               )}
             </div>
+
+            <ProductShareBar product={product} />
 
             <div className="flex items-center gap-2 text-xs font-bold">
               {product.is_frozen ? (

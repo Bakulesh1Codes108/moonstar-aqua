@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Sparkles,
   Truck,
@@ -22,9 +22,11 @@ import {
 import { useStore } from '../context/StoreContext';
 import ProductCard from '../components/ProductCard';
 import MiniBlogAccordion from '../components/MiniBlogAccordion';
+import ComingSoonBlogsBlur from '../components/ComingSoonBlogsBlur';
 import AmazonReviewsSection, { AmazonCompactRatingPill } from '../components/AmazonReviewsSection';
 import SeoHead from '../components/SeoHead';
 import { buildWhatsAppLink, formatINR } from '../utils/whatsapp';
+import { buildExternalBlogUrl, DEFAULT_COMMUNITY_BLOG_URL } from '../utils/blogLink';
 
   const HOMEPAGE_FAQS = [
   {
@@ -58,7 +60,9 @@ import { buildWhatsAppLink, formatINR } from '../utils/whatsapp';
 ];
 
 export default function HomePage() {
-  const { settings, categories, products, activePromotions, loading, cartCount, itemTotal, wishlist } = useStore();
+  const { settings, categories, products, activePromotions, loading, cartCount, itemTotal, wishlist, account, requestBlogVisit } =
+    useStore();
+  const navigate = useNavigate();
   const [selectedCat, setSelectedCat] = useState('all');
   const [sortBy, setSortBy] = useState('featured');
   const [inStockOnly, setInStockOnly] = useState(false);
@@ -96,6 +100,9 @@ export default function HomePage() {
     settings.whatsapp_number || '919619001470',
     `Hi ${storeName}, I want help choosing aquatic plants for my tank/pond!`
   );
+  const resolvedBlogSetting =
+    settings.external_blog_url === undefined ? DEFAULT_COMMUNITY_BLOG_URL : settings.external_blog_url;
+  const externalBlogHref = resolvedBlogSetting ? buildExternalBlogUrl(resolvedBlogSetting, account) : '';
 
   const sortedProducts = useMemo(() => {
     const base = products.filter((p) => {
@@ -249,6 +256,17 @@ export default function HomePage() {
                   <Search className="h-4 w-4" />
                   Search
                 </Link>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    requestBlogVisit({ href: externalBlogHref, internalPath: '/blog', onNavigate: navigate })
+                  }
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#FBBF24]/60 bg-[#FBBF24]/20 px-4 py-3 text-sm font-bold text-[#FDE68A] backdrop-blur-md transition hover:bg-[#FBBF24]/30"
+                >
+                  <BookOpen className="h-4 w-4" />
+                  Aquascaping Blog
+                </button>
               </div>
 
               <div className="grid grid-cols-3 gap-3 pt-3 border-t border-white/15 text-xs text-[#D1EBDF]">
@@ -645,28 +663,23 @@ export default function HomePage() {
               <p className="font-extrabold text-[#0B3B2E]">Want full aquascaping guides, videos &amp; community showcases?</p>
               <p className="text-[#587266]">Visit our dedicated Aquascape Blog &amp; Community Hub linked to MoonStar Cart Aqua.</p>
             </div>
-            {settings.external_blog_url ? (
-              <a
-                href={settings.external_blog_url}
-                target="_blank"
-                rel="noreferrer"
-                className="neu-btn inline-flex items-center gap-1.5 rounded-xl border border-[#D4E2DA] px-4 py-2 font-extrabold text-[#0D5C46]"
-              >
-                <BookOpen className="h-3.5 w-3.5" /> Visit Blog &amp; Community →
-              </a>
-            ) : (
-              <Link
-                to="/blog"
-                className="neu-btn inline-flex items-center gap-1.5 rounded-xl border border-[#D4E2DA] px-4 py-2 font-extrabold text-[#0D5C46]"
-              >
-                <BookOpen className="h-3.5 w-3.5" /> Visit Blog &amp; Community →
-              </Link>
-            )}
+            <button
+              type="button"
+              onClick={() =>
+                requestBlogVisit({ href: externalBlogHref, internalPath: '/blog', onNavigate: navigate })
+              }
+              className="neu-btn inline-flex items-center gap-1.5 rounded-xl border border-[#D4E2DA] px-4 py-2 font-extrabold text-[#0D5C46]"
+            >
+              <BookOpen className="h-3.5 w-3.5" /> Join Aquascaping Blog →
+            </button>
           </div>
         </section>
 
         {/* Minimized Nursery Mini-Blog (Admin-only editable) */}
         <MiniBlogAccordion />
+
+        {/* Frosted Glass-Blur "Coming Soon" Showcase Over Blogs */}
+        <ComingSoonBlogsBlur />
 
         {/* Amazon-style Ratings, Customer Photos/Videos & Verified Comments */}
         <AmazonReviewsSection heading="MoonStar Cart Aqua Reviews, Photos & Videos" />

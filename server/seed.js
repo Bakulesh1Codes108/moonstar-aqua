@@ -79,6 +79,19 @@ export function ensureSeedData() {
     seo_regions: 'India (Mumbai, Delhi, Bengaluru, Hyderabad, Pune, Chennai, Kolkata), UAE (Dubai, Abu Dhabi, Sharjah), Qatar (Doha), GCC NRIs',
     whatsapp_community_url: 'https://chat.whatsapp.com/GlpPCduoRi2G6O0Gr8ghzl',
     dpdp_webhook_url: '',
+    promo_popup_enabled: 'true',
+    promo_popup_type: 'flash',
+    promo_popup_badge: '⚡ FLASH DISCOUNT • LIMITED TIME',
+    promo_popup_title: 'Flash Nursery Sale — Extra 10% OFF Best Sellers!',
+    promo_popup_subtitle:
+      'Auto-applied in cart • Fresh healthy stock shipped PAN India with Live-Arrival Guarantee.',
+    promo_popup_offer_code: 'AUTO 10% OFF',
+    promo_popup_delay_seconds: '180',
+    promo_popup_cooldown_minutes: '15',
+    promo_popup_cta_label: 'Shop Flash Sale →',
+    promo_popup_cta_link: '/#catalog-start',
+    promo_popup_start_at: '',
+    promo_popup_end_at: '',
   };
 
   const insertSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');

@@ -12,14 +12,16 @@ import {
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import SeoHead from '../components/SeoHead';
+import ComingSoonBlogsBlur from '../components/ComingSoonBlogsBlur';
 import { buildWhatsAppLink } from '../utils/whatsapp';
+import { buildExternalBlogUrl, DEFAULT_COMMUNITY_BLOG_URL } from '../utils/blogLink';
 
 const CATEGORIES = ['All', 'Plant Care Guides', 'Regional & NRI Guide', 'Lotus & Pond Care', 'Aquascaping Guides'];
 
 export default function BlogPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
-  const { settings } = useStore();
+  const { settings, account, requestBlogVisit } = useStore();
   const [posts, setPosts] = useState([]);
   const [singlePost, setSinglePost] = useState(null);
   const [query, setQuery] = useState('');
@@ -205,15 +207,20 @@ export default function BlogPage() {
             <Link to="/" className="neu-btn rounded-xl border border-[#DCE7E1] px-4 py-2 text-xs font-extrabold text-[#0B3B2E]">
               ← Back to Store
             </Link>
-            {settings.external_blog_url && (
-              <a
-                href={settings.external_blog_url}
-                target="_blank"
-                rel="noreferrer"
+            {(settings.external_blog_url || DEFAULT_COMMUNITY_BLOG_URL) && (
+              <button
+                type="button"
+                onClick={() =>
+                  requestBlogVisit({
+                    href: buildExternalBlogUrl(settings.external_blog_url || DEFAULT_COMMUNITY_BLOG_URL, account),
+                    internalPath: '/blog',
+                    onNavigate: navigate,
+                  })
+                }
                 className="neu-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold text-white"
               >
                 External Magazine <ExternalLink className="h-3.5 w-3.5" />
-              </a>
+              </button>
             )}
           </div>
         </div>
@@ -306,6 +313,8 @@ export default function BlogPage() {
           ))}
         </div>
       )}
+
+      <ComingSoonBlogsBlur />
     </div>
   );
 }

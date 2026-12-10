@@ -6,6 +6,7 @@ const CART_KEY = 'lotus_aquascapers_cart_v1';
 const ORDERS_KEY = 'lotus_aquascapers_my_orders_v1';
 const WISHLIST_KEY = 'moonstar_aqua_wishlist_v1';
 const THEME_KEY = 'moonstar_theme_v1';
+export const ACCOUNT_TOKEN_KEY = 'moonstar_reviewer_token_v1';
 
 export function StoreProvider({ children }) {
   const [settings, setSettings] = useState({});
@@ -14,6 +15,18 @@ export function StoreProvider({ children }) {
   const [activePromotions, setActivePromotions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
+
+  // Shared Verified Customer Profile state (Email / Phone OTP / Telegram / Google / Facebook)
+  const [accountToken, setAccountToken] = useState(() => {
+    try {
+      return localStorage.getItem(ACCOUNT_TOKEN_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+  const [account, setAccount] = useState(null);
+  const [profileAuthModal, setProfileAuthModal] = useState({ open: false, onVerified: null });
+  const [blogPrompt, setBlogPrompt] = useState({ open: false, href: '', internalPath: '/blog', onProceed: null });
 
   const [theme, setTheme] = useState(() => {
     try {
@@ -75,6 +88,99 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     refreshStore();
   }, [refreshStore]);
+
+  useEffect(() => {
+    if (!accountToken) {
+      setAccount(null);
+      return;
+    }
+    fetch('/api/auth/me', { headers: { 'x-account-token': accountToken } })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.authenticated && d.account) {
+          setAccount(d.account);
+        } else {
+          try {
+            localStorage.removeItem(ACCOUNT_TOKEN_KEY);
+          } catch {
+            // ignore storage errors
+          }
+          setAccountToken('');
+          setAccount(null);
+        }
+      })
+      .catch(() => {});
+  }, [accountToken]);
+
+  const saveVerifiedAccount = useCallback((token, accountData) => {
+    try {
+      localStorage.setItem(ACCOUNT_TOKEN_KEY, token);
+    } catch {
+      // ignore storage errors
+    }
+    setAccountToken(token);
+    setAccount(accountData);
+  }, []);
+
+  const signOutAccount = useCallback(() => {
+    try {
+      localStorage.removeItem(ACCOUNT_TOKEN_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    setAccountToken('');
+    setAccount(null);
+    showToast('Signed out of profile');
+  }, [showToast]);
+
+  const openProfileAuth = useCallback((onVerified = null) => {
+    setProfileAuthModal({ open: true, onVerified: typeof onVerified === 'function' ? onVerified : null });
+  }, []);
+
+  const closeProfileAuth = useCallback(() => {
+    setProfileAuthModal({ open: false, onVerified: null });
+  }, []);
+
+  const requestBlogVisit = useCallback(
+    ({ href = '', internalPath = '/blog', onNavigate = null } = {}) => {
+      const proceed = (acctOverride = account) => {
+        if (href) {
+          let target = href;
+          if (acctOverride?.name) {
+            try {
+              const u = new URL(href);
+              u.searchParams.set('member', acctOverride.name);
+              if (acctOverride.auth_provider) u.searchParams.set('verified_via', acctOverride.auth_provider);
+              target = u.toString();
+            } catch {
+              target = href;
+            }
+          }
+          window.open(target, '_blank', 'noopener,noreferrer');
+        } else if (typeof onNavigate === 'function') {
+          onNavigate(internalPath || '/blog');
+        }
+      };
+
+      if (account) {
+        showToast(`Signed in as ${account.name} — opening Aquascaping Blog...`);
+        proceed(account);
+        return;
+      }
+
+      setBlogPrompt({
+        open: true,
+        href,
+        internalPath: internalPath || '/blog',
+        onProceed: proceed,
+      });
+    },
+    [account, showToast]
+  );
+
+  const closeBlogPrompt = useCallback(() => {
+    setBlogPrompt({ open: false, href: '', internalPath: '/blog', onProceed: null });
+  }, []);
 
   useEffect(() => {
     localStorage.setItem(CART_KEY, JSON.stringify(cart));
@@ -229,6 +335,16 @@ export function StoreProvider({ children }) {
         toggleTheme,
         toast,
         showToast,
+        accountToken,
+        account,
+        saveVerifiedAccount,
+        signOutAccount,
+        profileAuthModal,
+        openProfileAuth,
+        closeProfileAuth,
+        blogPrompt,
+        requestBlogVisit,
+        closeBlogPrompt,
       }}
     >
       {children}

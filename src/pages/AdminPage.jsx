@@ -33,6 +33,7 @@ import ProductMedia from '../components/ProductMedia';
 import AdminCustomersTab from '../components/AdminCustomersTab';
 import AdminReviewsTab from '../components/AdminReviewsTab';
 import AdminBlogTab from '../components/AdminBlogTab';
+import AdminPromoPopupCard from '../components/AdminPromoPopupCard';
 import { isLocalOwnerHost } from '../utils/adminAccess';
 import {
   buildFullCatalogWhatsAppText,
@@ -895,6 +896,12 @@ export default function AdminPage() {
       {/* OFFERS & FESTIVALS TAB */}
       {tab === 'promotions' && (
         <div className="grid gap-6 lg:grid-cols-12">
+          <AdminPromoPopupCard
+            adminSettings={adminSettings}
+            setAdminSettings={setAdminSettings}
+            onSaveSettings={handleSaveSettings}
+            promotions={promotions}
+          />
           <form
             onSubmit={handleCreatePromo}
             className="rounded-2xl border border-[#DCE7E1] bg-white p-5 space-y-4 lg:col-span-5 h-fit"

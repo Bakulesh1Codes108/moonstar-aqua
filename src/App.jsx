@@ -15,6 +15,9 @@ import CatalogPage from './pages/CatalogPage';
 import LiveBuyerToast from './components/LiveBuyerToast';
 import ChatBoxWidget from './components/ChatBoxWidget';
 import WhatsAppCommunityPopin from './components/WhatsAppCommunityPopin';
+import PromoOfferPopup from './components/PromoOfferPopup';
+import ProfileAuthModal from './components/ProfileAuthModal';
+import BlogSignInPromptModal from './components/BlogSignInPromptModal';
 
 const BlogPage = lazy(() => import('./pages/BlogPage'));
 
@@ -61,7 +64,10 @@ export default function App() {
           <Footer />
           <LiveBuyerToast />
           <WhatsAppCommunityPopin />
+          <PromoOfferPopup />
           <ChatBoxWidget />
+          <ProfileAuthModal />
+          <BlogSignInPromptModal />
         </div>
       </BrowserRouter>
     </StoreProvider>

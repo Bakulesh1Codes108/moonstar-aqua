@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Plus, Minus, ShoppingBag, MessageCircle, Snowflake, Star, Heart } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import ProductMedia from './ProductMedia';
+import ProductShareBar from './ProductShareBar';
 import { buildWhatsAppLink, discountPercent, formatINR } from '../utils/whatsapp';
 
 export default function ProductCard({ product }) {
@@ -46,23 +47,26 @@ export default function ProductCard({ product }) {
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            toggleWishlist(product);
-          }}
-          aria-label={isSaved ? `Remove ${product.name} from Saved Plants` : `Save ${product.name} to Wishlist`}
-          title={isSaved ? 'Saved in Wishlist' : 'Save to Wishlist'}
-          className={`absolute right-2.5 top-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-md transition ${
-            isSaved
-              ? 'bg-rose-500 text-white shadow-sm'
-              : 'bg-white/85 text-[#4D6B5E] hover:bg-white hover:text-rose-500 shadow-xs'
-          }`}
-        >
-          <Heart className={`h-4 w-4 ${isSaved ? 'fill-white' : ''}`} />
-        </button>
+        <div className="absolute right-2.5 top-2.5 z-20 flex items-center gap-1.5">
+          <ProductShareBar product={product} compact />
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              toggleWishlist(product);
+            }}
+            aria-label={isSaved ? `Remove ${product.name} from Saved Plants` : `Save ${product.name} to Wishlist`}
+            title={isSaved ? 'Saved in Wishlist' : 'Save to Wishlist'}
+            className={`flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-md transition ${
+              isSaved
+                ? 'bg-rose-500 text-white shadow-sm'
+                : 'bg-white/85 text-[#4D6B5E] hover:bg-white hover:text-rose-500 shadow-xs'
+            }`}
+          >
+            <Heart className={`h-4 w-4 ${isSaved ? 'fill-white' : ''}`} />
+          </button>
+        </div>
 
         {product.is_best_seller && !product.is_frozen && (
           <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-[#0B3B2E]/90 px-2.5 py-0.5 text-[10px] font-extrabold text-[#FBBF24] shadow-xs">
